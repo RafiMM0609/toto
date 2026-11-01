@@ -71,7 +71,7 @@ Return ONLY a valid JSON object:
                 system_prompt="You are a market researcher. Return JSON only.",
                 model=self.model,
                 temperature=0.2,
-                max_tokens=1500,
+                max_tokens=10000,
             )
             import re
             match = re.search(r"\{.*\}", raw_resp, re.DOTALL)
