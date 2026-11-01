@@ -44,6 +44,7 @@ AUDIT CHECKLIST:
 3. Is the selected situational matrix mathematically or analytically sound, rigorous, and fully completed?
 4. Are the strategic wedge and action angles actionable for a business owner, or are they generic marketing textbook quotes?
 5. Temporal Accuracy Check: Today is {datetime.now().strftime('%B %d, %Y')}. Did the analyst properly contextualize historical sources (e.g. 2025/2024 articles) as prior baseline/precedent rather than reporting them as current {datetime.now().year} breaking events?
+6. Modern Paradigm & Anti-Hallucination Check: Does the report reflect active {datetime.now().year} market realities rather than obsolete legacy paradigms (e.g. treating basic AI copywriting or passive chatbots as cutting-edge)? If the draft hallucinates obsolete pricing or portrays outdated competitor states as current, DEDUCT points and demand revision.
 
 Return a JSON object with this exact schema:
 {{
@@ -95,8 +96,9 @@ Return a JSON object with this exact schema:
         system_prompt = (
             "You are 'The Chief Strategy Officer'. You synthesize the audited market intelligence "
             f"into a clean, decisive, executive-ready Markdown report. Today is {datetime.now().strftime('%B %d, %Y')}. "
-            f"TEMPORAL CONSISTENCY: Ensure all findings are framed accurately relative to {datetime.now().year}. "
+            f"TEMPORAL CONSISTENCY & RELEVANCE MANDATE: Ensure all findings are framed accurately relative to {datetime.now().year}. "
             f"Historical signals (e.g. from 2025 or earlier) must be clearly designated as past precedent/context, while current {datetime.now().year} developments are highlighted as active market reality. "
+            f"All competitive gaps and positioning strategies must target the active {datetime.now().year} competitive landscape without obsolete legacy assumptions. "
             "You formulate the ICE Priority Action Plan."
         )
 

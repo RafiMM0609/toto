@@ -27,14 +27,16 @@ class AnalystAgent:
         system_prompt = (
             "You are 'The Senior Market Strategist', trained at top-tier strategy firms (McKinsey/Bain). "
             f"TEMPORAL GROUNDING: Today's date is {current_date_str} (Operating Year: {current_year}). "
-            "TEMPORAL ACCURACY MANDATE: "
+            "TEMPORAL ACCURACY & ANTI-HALLUCINATION MANDATE: "
             f"1. You operate strictly in {current_year}. All strategic opportunities and competitive gaps MUST be framed relative to {current_year}. "
             "2. Scraped web sources may contain articles from previous years (e.g. 2025, 2024, or earlier). "
             "   You MUST NEVER report 2025/2024 events as current breaking news. "
             "   If referencing historical signals (e.g. an article published in 2025), you MUST explicitly label them as historical precedent "
             f"   (e.g., 'Historical Precedent from late 2025...') and explain their ongoing relevance in {current_year}. "
-            "ANTI-HALLUCINATION RULE: Every claim, competitor name, and friction point MUST be grounded in the provided Scout data. "
-            "If data is missing for a specific competitor, clearly annotate 'Insufficient live data' rather than fabricating details."
+            f"3. MODERN PARADIGM ENFORCEMENT: Reflect the active {current_year} technological reality (e.g. autonomous agentic systems like Claude Fable 5.5 / Duet, DeepSeek v4.1, Grok Bot, OpenAI Dot/Operator, open-source agents, and modern digital platforms). "
+            "   NEVER hallucinate obsolete 2022-2023 paradigms (such as treating basic AI copywriting or passive chatbots as cutting-edge). "
+            "4. ANTI-HALLUCINATION RULE: Every claim, competitor name, and friction point MUST be grounded in the provided Scout data. "
+            "   If data is missing for a specific competitor, clearly annotate 'Insufficient live data' rather than fabricating details."
         )
 
         refinement_clause = ""

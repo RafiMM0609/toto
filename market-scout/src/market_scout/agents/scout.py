@@ -126,22 +126,22 @@ Return ONLY a valid JSON object:
         secondary_comp = comps[1] if len(comps) > 1 else primary_comp
         current_year = datetime.now().year
 
-        # Multi-vector search queries designed for diverse footprint & rich signal
+        # Multi-vector search queries designed for diverse footprint & rich signal (Strictly filtered by current_year)
         candidate_queries = [
             # Vector 1: Reddit Real Consumer Grievances
-            f'site:reddit.com "{primary_comp}" complaints OR problems',
+            f'site:reddit.com "{primary_comp}" complaints OR problems {current_year}',
             # Vector 2: Reddit Churn & Migration Signals
-            f'site:reddit.com "{primary_comp}" alternative "switched to"',
+            f'site:reddit.com "{primary_comp}" alternative OR "switched to" {current_year}',
             # Vector 3: B2B Review Platforms (G2, Trustpilot, Capterra)
-            f'"{primary_comp}" site:trustpilot.com OR site:g2.com review 1 star 2 star',
+            f'"{primary_comp}" site:trustpilot.com OR site:g2.com review 1 star 2 star {current_year}',
             # Vector 4: Pricing Shock & Subscription Cancellation
             f'"{primary_comp}" pricing increase "too expensive" OR "cancel subscription" {current_year}',
             # Vector 5: Missing or Discontinued Features
             f'"{primary_comp}" missing features broken bugs {current_year}',
             # Vector 6: Secondary Competitor Vulnerabilities
-            f'site:reddit.com "{secondary_comp}" pricing review complaints',
+            f'site:reddit.com "{secondary_comp}" pricing review complaints {current_year}',
             # Vector 7: Niche Real Pain Points
-            f'"{niche}" site:reddit.com pain points frustrations',
+            f'"{niche}" site:reddit.com pain points frustrations {current_year}',
             # Vector 8: Market Demand & Tool Comparison
             f'"{niche}" best tools comparison {current_year}',
             # Vector 9: Custom Focus Keyword
@@ -188,11 +188,18 @@ Return ONLY a valid JSON object:
 
         snippets_text = "\n---\n".join(formatted_snippets) if formatted_snippets else "[Zero search snippets returned]"
 
+        now_dt = datetime.now()
+        current_date_str = now_dt.strftime("%B %d, %Y")
+        current_year = now_dt.year
+
         # LLM Prompt for Signal Extraction & Strict Anti-Hallucination
         system_prompt = (
             "You are 'The Scout', an elite market intelligence researcher. "
+            f"TEMPORAL GROUNDING: Today's date is {current_date_str} (Operating Year: {current_year}). "
             "CRITICAL INTEGRITY DIRECTIVE: You MUST NEVER invent fake quotes, fabricated pricing, or non-existent URLs. "
             "If evidence for a specific topic is missing from the search excerpts, explicitly state 'No verified evidence found'. "
+            f"TEMPORAL RELEVANCE: Distinguish between active {current_year} developments and older historical excerpts (from 2025 or earlier). "
+            "If older excerpts appear, explicitly tag them with their publication year so downstream analysts treat them as historical baseline rather than current breaking news. "
             "Discard PR spin, affiliate promotions, and marketing hype. Focus exclusively on raw customer friction."
         )
 
@@ -211,6 +218,7 @@ Return ONLY a valid JSON object:
 - Target Audience: {self.market_cfg.target_audience}
 - Tracked Competitors: {', '.join(self.market_cfg.competitors)}
 - Geography: {self.market_cfg.geography}
+- Operating Date: {current_date_str} (Focus on active {current_year} friction and market realities)
 
 {data_provenance_header}
 
@@ -221,10 +229,10 @@ Return ONLY a valid JSON object:
 TASK:
 Synthesize this into a structured 'High-Signal Market Intelligence Packet'.
 Group findings into:
-1. Competitor Moves & Vulnerabilities (pricing friction, feature complaints, customer drop-offs)
+1. Competitor Moves & Vulnerabilities (pricing friction, feature complaints, customer drop-offs in {current_year})
 2. Voice of Customer / Unmet Needs (verbatim user frustrations from forums/Reddit)
-3. Emerging Market & Trend Signals (macro/tech/consumer shifts)
-4. Audit Trail (valid URLs and sources directly mentioned above)
+3. Emerging Market & Trend Signals (macro/tech/consumer shifts in {current_year})
+4. Audit Trail (valid URLs and sources directly mentioned above, annotated with their detected dates)
 
 Rule: Be brutal, precise, and completely objective.
 """
