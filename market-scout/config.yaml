@@ -6,6 +6,9 @@
 market:
   niche: "AI Marketing & Content Automation Tools"
   target_audience: "Digital Marketer, Agency Owner, & Solo Creator"
+  # Daftar kompetitor spesifik (Bisa dikosongkan `competitors: []` agar Scout
+  # mendeteksi kompetitor secara dinamis/otomatis menggunakan AI!)
+  # Atau override via CLI: `market-scout run --competitors "A, B, C"` atau di .env
   competitors:
     - "Copy.ai"
     - "Jasper.ai"

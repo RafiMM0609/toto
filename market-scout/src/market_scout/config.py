@@ -17,6 +17,14 @@ class MarketConfig(BaseModel):
     competitors: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)
     geography: str = Field(default="Global")
+    auto_discover_competitors: bool = Field(default=True)
+
+    def get_effective_competitors(self) -> List[str]:
+        """Resolve competitors from .env or config, or return empty to trigger auto-discovery."""
+        env_comps = os.getenv("COMPETITORS")
+        if env_comps and env_comps.strip():
+            return [c.strip() for c in env_comps.split(",") if c.strip()]
+        return self.competitors
 
 
 class AgentModelsConfig(BaseModel):

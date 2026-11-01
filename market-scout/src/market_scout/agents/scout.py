@@ -30,14 +30,57 @@ class ScoutAgent:
         self.llm_client = llm_client
         self.model = llm_cfg.get_model_for_agent("scout")
 
-    def build_deep_queries(self) -> List[str]:
+    def resolve_competitors(self, progress_callback: Optional[Callable[[str], None]] = None) -> List[str]:
+        """
+        Dynamically discover top competitors for the niche if not provided or empty.
+        Prevents static hardcoded competitor leakage when niche is changed.
+        """
+        comps = self.market_cfg.get_effective_competitors()
+        if comps:
+            return comps
+
+        if progress_callback:
+            progress_callback(f"🔎 Auto-discovering top direct competitors for niche: '{self.market_cfg.niche}'...")
+
+        prompt = f"""Identify the top 3 to 4 direct, real-world competitor products or services for:
+Niche: {self.market_cfg.niche}
+Geography: {self.market_cfg.geography}
+Target Audience: {self.market_cfg.target_audience}
+
+Return a comma-separated list of ONLY their brand/product names, without numbers, bullets, or extra text.
+Example format: BrandA, BrandB, BrandC"""
+
+        try:
+            resp = self.llm_client.generate(
+                prompt=prompt,
+                system_prompt="You are a market intelligence researcher. Return ONLY comma-separated brand names.",
+                model=self.model,
+                temperature=0.1,
+                max_tokens=60,
+            )
+            discovered = [c.strip() for c in resp.split(",") if c.strip() and len(c.strip()) < 40]
+            if discovered:
+                if progress_callback:
+                    progress_callback(f"✓ Dynamically identified competitors: {', '.join(discovered)}")
+                self.market_cfg.competitors = discovered
+                return discovered
+        except Exception as e:
+            if progress_callback:
+                progress_callback(f"⚠️ Auto-discovery fallback: {e}")
+
+        fallback = [self.market_cfg.niche]
+        self.market_cfg.competitors = fallback
+        return fallback
+
+    def build_deep_queries(self, comps: Optional[List[str]] = None) -> List[str]:
         """Construct up to 10 prioritized multi-vector intelligence queries."""
-        comps = self.market_cfg.competitors
+        if comps is None:
+            comps = self.market_cfg.competitors
         niche = self.market_cfg.niche
         keywords = self.market_cfg.keywords
 
-        primary_comp = comps[0] if comps else "competitor"
-        secondary_comp = comps[1] if len(comps) > 1 else (comps[0] if comps else "competitor")
+        primary_comp = comps[0] if comps else niche
+        secondary_comp = comps[1] if len(comps) > 1 else primary_comp
 
         # 10 Multi-vector search queries designed for diverse footprint & rich signal
         candidate_queries = [
@@ -72,7 +115,8 @@ class ScoutAgent:
         Returns:
             (packet_text, metadata)
         """
-        queries = self.build_deep_queries()
+        comps = self.resolve_competitors(progress_callback=progress_callback)
+        queries = self.build_deep_queries(comps)
         if progress_callback:
             progress_callback(f"📋 Formulated {len(queries)} deep intelligence search vectors.")
 

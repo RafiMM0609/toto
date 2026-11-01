@@ -19,10 +19,18 @@ console = Console()
 
 
 def cmd_run(args: argparse.Namespace) -> None:
-    """Run market scout research cycle."""
+    """Run market scout research cycle with dynamic competitor resolution."""
     config = load_config(args.config)
     if args.niche:
         config.market.niche = args.niche
+        # When overriding niche via CLI without explicit competitors, reset competitors
+        # so that The Scout dynamically auto-discovers real competitors for the new niche!
+        if not getattr(args, "competitors", None):
+            config.market.competitors = []
+
+    if getattr(args, "competitors", None):
+        config.market.competitors = [c.strip() for c in args.competitors.split(",") if c.strip()]
+
     pipeline = MarketScoutPipeline(config)
     pipeline.run()
 
@@ -253,6 +261,10 @@ def main() -> None:
     run_parser = subparsers.add_parser("run", help="Execute full autonomous market research cycle")
     run_parser.add_argument("--config", "-c", type=str, default="config.yaml", help="Path to config.yaml")
     run_parser.add_argument("--niche", "-n", type=str, default=None, help="Override target niche")
+    run_parser.add_argument(
+        "--competitors", "-comp", type=str, default=None,
+        help="Comma-separated competitors (e.g. 'Money Lover, Spendee, Finku'). If omitted with --niche, Scout auto-discovers them!"
+    )
 
     # history command
     hist_parser = subparsers.add_parser("history", help="View historical execution ledger and quality scores")
