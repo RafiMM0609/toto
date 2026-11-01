@@ -48,28 +48,48 @@ You MUST address these criticisms and improve accuracy/depth in this revision!
 === END SCOUT PACKET ===
 
 YOUR MANDATE:
-Synthesize this intelligence into a deep analytical report featuring the following THREE required matrices:
+Synthesize this intelligence into a deep analytical report featuring the following THREE required sections:
 
 ---
-### 1. Competitor Gap Matrix (Tabel Analisis Celah Kompetitor)
+### 1. Competitor Gap Matrix (Tabel Analisis Celah Kompetitor) [CORE ANCHOR]
 Markdown table with columns:
 | Competitor | Primary USP | Pricing Model & Friction | Critical Vulnerability (Customer Complaints) | Our Exploitable Attack Angle |
 Fill this out for each competitor. If data was insufficient in the Scout packet, explicitly state 'Data not captured'.
 
 ---
-### 2. Pain-to-Opportunity Scoring Matrix (Matriks Peluang Terhitung)
-Identify the top 4-5 customer pain points and calculate their Opportunity Score using the formula:
-$$\\text{{Opportunity Score}} = \\frac{{\\text{{Severity (1-10)}} \\times \\text{{Frequency (1-10)}} \\times \\text{{Competitor Inability to Solve (1-10)}}}}{{10}}$$
-Provide a Markdown table with columns:
-| Customer Pain Point | Severity (1-10) | Frequency (1-10) | Competitor Gap (1-10) | Total Score (0-100) | Classification (Immediate Win / Strategic Bet / Low Value) |
+### 2. Situational Strategic Lens (Matriks Situasional Adaptif) [DYNAMIC SELECTION]
+Diagnose the dominant market reality from the Scout data and select EXACTLY ONE of the following 4 strategic lenses that best matches the findings:
+
+- [LENS A] Blue Ocean EREC Matrix (Eliminate - Reduce - Raise - Create)
+  Trigger: Select this if the market is a saturated Red Ocean where competitors offer bloated, copycat features.
+  Provide Markdown table:
+  | EREC Dimension | Industry Status Quo (What Competitors Do) | Our Strategic Move | Business Rationale |
+
+- [LENS B] Price Parity & Elasticity Friction Matrix
+  Trigger: Select this if price hikes, hidden tiers, billing lock-in, or expensive seat models are the top complaints.
+  Provide Markdown table:
+  | Competitor / Segment | Perceived Value vs Cost | Hidden Friction / Billing Complaints | Price Elasticity Vulnerability | Disruptive Pricing Angle |
+
+- [LENS C] PESTEL Macro Impact Matrix
+  Trigger: Select this if external macro shifts (AI regulation, tech disruptions, platform API limits, macro economy) dominate.
+  Provide Markdown table:
+  | Macro Force (P/E/S/T/E/L) | Shift Detected in Data | Competitor Exposure / Threat | Opportunity for Us |
+
+- [LENS D] Pain-to-Opportunity Score Matrix (0-100)
+  Trigger: Select this if customer workflow pain, bug friction, or missing functionality is the primary signal.
+  Formula: Opportunity Score = (Severity [1-10] * Frequency [1-10] * Competitor Gap [1-10]) / 10
+  Provide Markdown table:
+  | Customer Pain Point | Severity (1-10) | Frequency (1-10) | Competitor Gap (1-10) | Total Score (0-100) | Classification (Immediate Win / Strategic Bet / Low Value) |
+
+CRITICAL REQUIREMENT FOR SECTION 2:
+You MUST begin Section 2 with:
+**Selected Situational Lens:** [Name of Lens: Blue Ocean EREC / Price Parity & Friction / PESTEL Macro / Pain-to-Opportunity Score]
+**Diagnostic Rationale:** [2-3 sentences explaining why Scout data specifically triggered this lens over the others]
+Followed by the complete Markdown matrix table with concrete, data-backed insights.
 
 ---
-### 3. PESTEL & Macro Environment Shifts
-Top 3 macro trends (Technological, Economic, or Social) supported by current market signals.
-
----
-### 4. Uncontested Market Positioning (Blue Ocean Strategy)
-Describe the specific sweet spot our brand should occupy to render competitor advantages irrelevant.
+### 3. Strategic Market Wedge & Positioning (Uncontested Market Positioning)
+Describe the concrete market wedge and positioning angle our brand should execute to exploit competitor vulnerabilities and render their advantages irrelevant.
 """
 
         analysis_output = self.llm_client.generate(

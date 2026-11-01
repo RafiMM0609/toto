@@ -34,7 +34,7 @@
                     │ (High-Signal Data Packet + Provenance Metadata)
                     ▼
      ┌─────────────────────────────┐
-     │  🧠 AGENT 2: THE ANALYST    │ ── (Sintesis Matriks: Competitor Gap, Opportunity Score, PESTEL)
+     │  🧠 AGENT 2: THE ANALYST    │ ── (Gap Matrix + Seleksi Matriks Situasional: EREC / Price Parity / PESTEL / Pain Score)
      └──────────────┬──────────────┘
                     │ (Draft Laporan)
                     ▼

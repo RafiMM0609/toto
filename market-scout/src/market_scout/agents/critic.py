@@ -40,8 +40,9 @@ Target Niche: {self.market_cfg.niche}
 
 AUDIT CHECKLIST:
 1. Are the Competitor Gap Matrix rows grounded in real signals, or did the analyst fabricate missing details?
-2. Is the Pain-to-Opportunity Score calculation mathematically sound and realistic (0-100)?
-3. Are the insights actionable for a business owner, or are they generic marketing textbook quotes?
+2. Did the analyst diagnose the Scout signals and select an appropriate Situational Strategic Lens (Blue Ocean EREC, Price Parity & Friction, PESTEL Macro, or Pain-to-Opportunity Score) with a clear, signal-backed Diagnostic Rationale?
+3. Is the selected situational matrix mathematically or analytically sound, rigorous, and fully completed?
+4. Are the strategic wedge and action angles actionable for a business owner, or are they generic marketing textbook quotes?
 
 Return a JSON object with this exact schema:
 {{
@@ -133,13 +134,15 @@ REQUIRED DOCUMENT STRUCTURE:
 
 ---
 
-## 📈 3. Pain-to-Opportunity Scoring Matrix
-[Present the quantified Pain Point table with calculated Opportunity Scores.]
+## 🔬 3. Situational Strategic Deep-Dive
+[Present the Analyst's dynamically selected Situational Lens (e.g., Blue Ocean EREC, Price Parity & Friction, PESTEL Macro, or Pain-to-Opportunity Score).
+Preserve and polish the '**Selected Situational Lens:** ...', '**Diagnostic Rationale:** ...', and the full refined matrix table with strategic explanations.]
 
 ---
 
 ## 🚀 4. Weekly Action Plan (ICE Priority Matrix)
-Top 3 high-ROI marketing experiments or positioning moves for this week.
+Top 3 high-ROI marketing experiments or positioning moves for this week derived from the gap analysis and situational deep-dive.
+Formula: ICE Total = Impact (1-10) * Confidence (1-10) * Ease (1-10) (Range: 1-1000).
 Format as a table with columns:
 | Priority | Action / Marketing Experiment | Impact (1-10) | Confidence (1-10) | Ease (1-10) | ICE Total (0-1000) | Recommended Channel / Format |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -149,7 +152,12 @@ Format as a table with columns:
 
 ---
 
-## 🔍 5. Research Methodology & Evidence Trail
+## 🧭 5. Strategic Positioning & Market Wedge
+[Present the sweet spot and unfair positioning wedge to render competitor advantages irrelevant.]
+
+---
+
+## 🔍 6. Research Methodology & Evidence Trail
 List the verified sources, queries, and key signals detected during this run.
 """
 
