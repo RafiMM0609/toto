@@ -49,14 +49,22 @@ class ScoutAgent:
         if progress_callback:
             progress_callback(f"🧠 Zero-Config Auto-Profiling for niche: '{self.market_cfg.niche}'...")
 
-        prompt = f"""You are a senior market intelligence director. 
-A business owner has specified only the following target niche:
-- Niche: '{self.market_cfg.niche}'
+        current_year = datetime.now().year
+        prompt = f"""You are a senior market intelligence director operating in {current_year}.
+A business owner has specified the following target market or subject product:
+- Target / Niche: '{self.market_cfg.niche}'
 - Geography: '{self.market_cfg.geography}'
 
-Analyze this niche and return a valid JSON object with the missing intelligence profile:
-1. "target_audience": A sharp 1-sentence profile of the ideal buyer persona and their core frustration.
-2. "competitors": An array of the top 3 to 4 real-world direct competitor brand or product names.
+CRITICAL PARADIGM & CLASSIFICATION DIRECTIVES:
+1. Modern Technological Reality ({current_year}):
+   - The market has shifted decisively from legacy 2022-2023 conversational chat wrappers / text generators (such as Jasper AI, Copy.ai, Rytr) into full Autonomous Agentic Systems and Action-Taking AI (such as Claude Duet / Computer Use, Grok Bot/Agent, OpenAI Dot / Operator, Meet Muse, autonomous companion & workflow agents).
+   - If the subject mentions "agent", "autonomous", or a modern agent product (e.g., 'Muse Agent' / 'Meet Muse'), DO NOT misclassify it into obsolete copywriting SaaS. Classify it strictly against its real peer group in the modern Autonomous Agentic AI ecosystem.
+2. Product vs. Niche Disambiguation:
+   - If the input is a specific product or brand name (e.g., 'Muse Agent' / 'Meet Muse'), identify its primary architectural class and benchmark it directly against its true modern peer competitors in the agentic realm (e.g., Claude Duet, Grok Bot, OpenAI Dot, or other modern autonomous agent platforms).
+
+Analyze this target and return a valid JSON object with the missing intelligence profile:
+1. "target_audience": A sharp 1-sentence profile of the ideal buyer persona and their core frustration in {current_year}.
+2. "competitors": An array of the top 3 to 4 real-world direct competitor brand or product names in the modern {current_year} market.
 3. "keywords": An array of 3 distinct search phrases potential buyers use to find alternatives or reviews.
 
 Return ONLY a valid JSON object:
