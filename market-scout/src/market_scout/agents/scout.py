@@ -123,7 +123,7 @@ Return ONLY a valid JSON object:
             # Vector 3: B2B Review Platforms (G2, Trustpilot, Capterra)
             f'"{primary_comp}" site:trustpilot.com OR site:g2.com review 1 star 2 star',
             # Vector 4: Pricing Shock & Subscription Cancellation
-            f'"{primary_comp}" pricing increase "too expensive" OR "cancel subscription"',
+            f'"{primary_comp}" pricing increase "too expensive" OR "cancel subscription" {current_year}',
             # Vector 5: Missing or Discontinued Features
             f'"{primary_comp}" missing features broken bugs {current_year}',
             # Vector 6: Secondary Competitor Vulnerabilities

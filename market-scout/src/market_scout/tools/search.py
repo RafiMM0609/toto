@@ -102,6 +102,7 @@ class SearchTool:
                 "search_depth": "basic",
                 "max_results": self.max_results,
                 "include_raw_content": False,
+                "time_range": "year",
             }
             with httpx.Client(timeout=15.0) as client:
                 resp = client.post("https://api.tavily.com/search", json=payload)

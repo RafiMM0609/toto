@@ -43,6 +43,7 @@ AUDIT CHECKLIST:
 2. Did the analyst diagnose the Scout signals and select an appropriate Situational Strategic Lens (Blue Ocean EREC, Price Parity & Friction, PESTEL Macro, or Pain-to-Opportunity Score) with a clear, signal-backed Diagnostic Rationale?
 3. Is the selected situational matrix mathematically or analytically sound, rigorous, and fully completed?
 4. Are the strategic wedge and action angles actionable for a business owner, or are they generic marketing textbook quotes?
+5. Temporal Accuracy Check: Today is {datetime.now().strftime('%B %d, %Y')}. Did the analyst properly contextualize historical sources (e.g. 2025/2024 articles) as prior baseline/precedent rather than reporting them as current {datetime.now().year} breaking events?
 
 Return a JSON object with this exact schema:
 {{
@@ -93,7 +94,10 @@ Return a JSON object with this exact schema:
 
         system_prompt = (
             "You are 'The Chief Strategy Officer'. You synthesize the audited market intelligence "
-            "into a clean, decisive, executive-ready Markdown report. You formulate the ICE Priority Action Plan."
+            f"into a clean, decisive, executive-ready Markdown report. Today is {datetime.now().strftime('%B %d, %Y')}. "
+            f"TEMPORAL CONSISTENCY: Ensure all findings are framed accurately relative to {datetime.now().year}. "
+            f"Historical signals (e.g. from 2025 or earlier) must be clearly designated as past precedent/context, while current {datetime.now().year} developments are highlighted as active market reality. "
+            "You formulate the ICE Priority Action Plan."
         )
 
         provenance_badge = (
