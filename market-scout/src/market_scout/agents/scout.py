@@ -56,11 +56,14 @@ A business owner has specified the following target market or subject product:
 - Geography: '{self.market_cfg.geography}'
 
 CRITICAL PARADIGM & CLASSIFICATION DIRECTIVES:
-1. Modern Technological Reality ({current_year}):
-   - The market has shifted decisively from legacy 2022-2023 conversational chat wrappers / text generators (such as Jasper AI, Copy.ai, Rytr) into full Autonomous Agentic Systems and Action-Taking AI (such as Claude Duet / Computer Use, Grok Bot/Agent, OpenAI Dot / Operator, Meet Muse, autonomous companion & workflow agents).
-   - If the subject mentions "agent", "autonomous", or a modern agent product (e.g., 'Muse Agent' / 'Meet Muse'), DO NOT misclassify it into obsolete copywriting SaaS. Classify it strictly against its real peer group in the modern Autonomous Agentic AI ecosystem.
+1. Modern Digital Ecosystem & Anti-Legacy Heuristic ({current_year}):
+   - DO NOT anchor modern digital tools to obsolete 2010-2020 incumbents unless explicitly requested. Benchmark modern products against their TRUE peer group in today's tech ecosystem:
+     • Web Portfolios & Creative Sites: If the target is a modern web portfolio, personal site, or developer showcase, DO NOT compare to legacy monolithic CMS (WordPress, Wix, Weebly, Joomla) or legacy static galleries (Behance, Dribbble). Compare to modern design, bento, and creator platforms (e.g., Bento.me, Framer, ReadCV, Contra, Layers, v0, Lovable).
+     • Autonomous Agentic Systems & AI: If the product is an autonomous agent or AI companion (e.g., 'Muse Agent' / 'Meet Muse'), DO NOT classify it as legacy 2022 copywriting SaaS (Jasper, Copy.ai). Benchmark against modern agentic peers (Claude Duet, Grok Bot/Agent, OpenAI Dot/Operator).
+     • Developer Tools & Code Intelligence: Benchmark against modern tools (Cursor, Windsurf, Zed, Bolt.new, Supabase) rather than obsolete legacy IDEs or generic text editors.
+     • Modern Productivity & Workspaces: Benchmark against modern apps (Linear, Notion, Raycast, Obsidian) rather than legacy tools (Jira, Evernote).
 2. Product vs. Niche Disambiguation:
-   - If the input is a specific product or brand name (e.g., 'Muse Agent' / 'Meet Muse'), identify its primary architectural class and benchmark it directly against its true modern peer competitors in the agentic realm (e.g., Claude Duet, Grok Bot, OpenAI Dot, or other modern autonomous agent platforms).
+   - If the input is a specific product, brand, or project name (e.g., 'Muse Agent', 'Bento', etc.), identify its primary architectural class and benchmark it directly against its true modern peer competitors in {current_year}.
 
 Analyze this target and return a valid JSON object with the missing intelligence profile:
 1. "target_audience": A sharp 1-sentence profile of the ideal buyer persona and their core frustration in {current_year}.
