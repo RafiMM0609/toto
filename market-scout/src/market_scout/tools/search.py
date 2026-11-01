@@ -79,7 +79,11 @@ class SearchTool:
         max_attempts = 2
         for attempt in range(1, max_attempts + 1):
             try:
-                from duckduckgo_search import DDGS
+                try:
+                    from ddgs import DDGS
+                except ImportError:
+                    from duckduckgo_search import DDGS
+
                 results = []
                 with DDGS(timeout=10) as ddgs:
                     raw_results = list(ddgs.text(query, max_results=self.max_results))
