@@ -16,7 +16,7 @@ class MarketConfig(BaseModel):
     target_audience: str = Field(default="")
     competitors: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)
-    geography: str = Field(default="Global & Indonesia")
+    geography: str = Field(default="Global")
     auto_discover: bool = Field(default=True)
 
     def get_effective_competitors(self) -> List[str]:
@@ -185,4 +185,10 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
     env_niche = os.getenv("NICHE") or os.getenv("MARKET_NICHE")
     if env_niche and env_niche.strip():
         config.market.niche = env_niche.strip()
+
+    # Environment override for GEOGRAPHY if specified
+    env_geo = os.getenv("GEOGRAPHY") or os.getenv("MARKET_GEOGRAPHY")
+    if env_geo and env_geo.strip():
+        config.market.geography = env_geo.strip()
+
     return config

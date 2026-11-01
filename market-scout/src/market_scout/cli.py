@@ -31,6 +31,9 @@ def cmd_run(args: argparse.Namespace) -> None:
     if getattr(args, "competitors", None):
         config.market.competitors = [c.strip() for c in args.competitors.split(",") if c.strip()]
 
+    if getattr(args, "geography", None):
+        config.market.geography = args.geography
+
     pipeline = MarketScoutPipeline(config)
     pipeline.run()
 
@@ -264,6 +267,10 @@ def main() -> None:
     run_parser.add_argument(
         "--competitors", "-comp", type=str, default=None,
         help="Comma-separated competitors (e.g. 'Money Lover, Spendee, Finku'). If omitted with --niche, Scout auto-discovers them!"
+    )
+    run_parser.add_argument(
+        "--geography", "--geo", type=str, default=None,
+        help="Target market geography (e.g. 'Global', 'US', 'Southeast Asia', 'Indonesia')"
     )
 
     # history command

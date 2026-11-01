@@ -12,7 +12,7 @@ market:
   target_audience: "" # Opsional (otomatis dianalisis AI jika kosong)
   competitors: []     # Opsional (otomatis dideteksi AI jika kosong)
   keywords: []        # Opsional (otomatis dirumuskan AI jika kosong)
-  geography: "Global & Indonesia"
+  geography: "Global"
 
 # 2. Konfigurasi LLM (OpenRouter Primary)
 # OpenRouter memberi akses ke semua model top dunia (Claude, Gemini, DeepSeek, GPT-4o, Llama)
