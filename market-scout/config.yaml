@@ -17,7 +17,7 @@ market:
   platform: "x"
 
 # 2. LLM Configuration (OpenRouter Primary)
-# OpenRouter provides access to top models (DeepSeek, Claude, GPT-4o, Gemini, Llama)
+# OpenRouter provides access to top models (DeepSeek v4.1, Claude Fable 5.5, GPT-4o, Gemini, Llama)
 # NOTE: All models below can be overridden directly via .env!
 llm:
   provider: "openrouter"
@@ -25,6 +25,7 @@ llm:
   api_key_env: "OPENROUTER_API_KEY"
   
   # Default model if agent_models is not specified (Override via DEFAULT_LLM_MODEL in .env)
+  # Examples: deepseek/deepseek-chat, deepseek/deepseek-v4.1, anthropic/claude-fable-5.5
   default_model: "deepseek/deepseek-chat"
   
   # Per-agent model allocation:
