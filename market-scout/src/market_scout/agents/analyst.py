@@ -1,5 +1,6 @@
 """Agent 2: The Analyst - Framework Synthesis & Business Matrices Calculation."""
 
+from datetime import datetime
 from typing import Optional
 from ..config import MarketConfig, LLMConfig
 from ..llm.client import UniversalLLMClient
@@ -41,6 +42,7 @@ You MUST address these criticisms and improve accuracy/depth in this revision!
 - Target Audience: {self.market_cfg.target_audience}
 - Competitors: {', '.join(self.market_cfg.competitors)}
 - Geography: {self.market_cfg.geography}
+- Current Date: {datetime.now().strftime("%Y-%m-%d")} (Evaluate trends and shifts relative to this current date)
 {refinement_clause}
 
 === SCOUT INTELLIGENCE PACKET ===

@@ -1,6 +1,7 @@
 """Agent 1: The Scout - Deep 10-Vector Data Gathering with Polite Microsecond Delays."""
 
 import json
+from datetime import datetime
 from typing import Dict, List, Any, Tuple, Optional, Callable
 from ..config import MarketConfig, LLMConfig, SearchConfig
 from ..llm.client import UniversalLLMClient
@@ -111,6 +112,7 @@ Return ONLY a valid JSON object:
 
         primary_comp = comps[0] if comps else niche
         secondary_comp = comps[1] if len(comps) > 1 else primary_comp
+        current_year = datetime.now().year
 
         # 10 Multi-vector search queries designed for diverse footprint & rich signal
         candidate_queries = [
@@ -123,17 +125,17 @@ Return ONLY a valid JSON object:
             # Vector 4: Pricing Shock & Subscription Cancellation
             f'"{primary_comp}" pricing increase "too expensive" OR "cancel subscription"',
             # Vector 5: Missing or Discontinued Features
-            f'"{primary_comp}" missing features broken bugs 2026',
+            f'"{primary_comp}" missing features broken bugs {current_year}',
             # Vector 6: Secondary Competitor Vulnerabilities
             f'site:reddit.com "{secondary_comp}" pricing review complaints',
             # Vector 7: Niche Real Pain Points
             f'"{niche}" site:reddit.com pain points frustrations',
             # Vector 8: Market Demand & Tool Comparison
-            f'"{niche}" best tools comparison 2026',
+            f'"{niche}" best tools comparison {current_year}',
             # Vector 9: Custom Focus Keyword
-            (keywords[0] if keywords else f'"{niche}" emerging trends 2026'),
+            (keywords[0] if keywords else f'"{niche}" emerging trends {current_year}'),
             # Vector 10: Industry Disruption & Future Outlook
-            (keywords[1] if len(keywords) > 1 else f'"{niche}" market growth challenges 2026'),
+            (keywords[1] if len(keywords) > 1 else f'"{niche}" market growth challenges {current_year}'),
         ]
 
         # Limit to configured max_queries
