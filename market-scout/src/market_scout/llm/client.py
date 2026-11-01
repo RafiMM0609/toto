@@ -49,7 +49,7 @@ class UniversalLLMClient:
         system_prompt: str = "You are a senior market research analyst.",
         model: Optional[str] = None,
         temperature: float = 0.3,
-        max_tokens: int = 4000,
+        max_tokens: int = 8000,
     ) -> str:
         """Generate response with polite pre-call jitter, retry, and clean error propagation."""
         target_model = model or self.config.default_model
@@ -90,6 +90,8 @@ class UniversalLLMClient:
 
                 # Handle reasoning models where output might reside in reasoning field
                 if not content.strip():
+                    if response.choices[0].finish_reason == "length":
+                        raise ValueError("LLM response was truncated due to token limit (finish_reason=length).")
                     reasoning = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
                     if reasoning and isinstance(reasoning, str) and reasoning.strip():
                         content = reasoning.strip()
