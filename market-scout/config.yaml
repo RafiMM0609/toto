@@ -43,11 +43,11 @@ llm:
   openrouter_providers: ""
 
 # 3. Pengaturan Pencarian Mendalam (Deep Scout Gathering)
-# Didesain dengan polite rate-limiting & random jitter (microsecond delay)
-# agar tidak kena blokir dan menghasilkan data yang kaya & valid.
+# Mendukung Tavily AI (Bebas blokir Internet Positif) & DuckDuckGo (Free fallback).
+# Rekomendasi: Gunakan "auto" agar otomatis memakai Tavily jika TAVILY_API_KEY terdeteksi di .env.
 search:
   enabled: true
-  engine: "duckduckgo" # duckduckgo | mock (untuk offline testing)
+  engine: "auto" # auto | tavily | duckduckgo | mock
   max_queries: 10 # Total variasi query pencarian yang dijalankan (Reddit, Review, Pricing, Trends)
   max_results_per_query: 6 # Jumlah snippet yang diambil per query
   # Jeda acak antar request (human-like behavior dengan random float/microsecond)

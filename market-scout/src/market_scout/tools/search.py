@@ -1,15 +1,19 @@
-"""Web search and data gathering tools with randomized polite delay and microsecond jitter."""
+"""Web search and data gathering tools supporting Tavily AI and DuckDuckGo."""
 
 import time
 import random
 import logging
+import httpx
 from typing import List, Dict, Any, Tuple, Optional, Callable
 
 logger = logging.getLogger(__name__)
 
 
 class SearchTool:
-    """Robust search tool with rate-limiting protection, randomized microsecond jitter, and provenance tracking."""
+    """
+    Robust multi-engine search tool.
+    Supports Tavily AI (official developer API, unaffected by ISP blocks) and DuckDuckGo (free scraper).
+    """
 
     def __init__(
         self,
@@ -17,11 +21,18 @@ class SearchTool:
         max_results: int = 6,
         min_delay: float = 2.5,
         max_delay: float = 5.5,
+        tavily_api_key: str = "",
     ):
-        self.engine = engine
+        self.engine = engine.lower()
         self.max_results = max_results
         self.min_delay = min_delay
         self.max_delay = max_delay
+        self.tavily_api_key = tavily_api_key.strip()
+
+        # If using Tavily API, rate limits are generous and don't need excessive jitter
+        if self.engine == "tavily":
+            self.min_delay = min(self.min_delay, 0.8)
+            self.max_delay = min(self.max_delay, 1.8)
 
     def search_batch(
         self,
@@ -39,20 +50,20 @@ class SearchTool:
         total_delay_spent = 0.0
 
         for idx, q in enumerate(queries, 1):
-            # Apply polite randomized jitter delay between requests (skip before first request)
             if idx > 1:
-                # Random float generates natural microsecond-level variance (e.g. 3.481923s)
                 jitter_delay = random.uniform(self.min_delay, self.max_delay)
                 total_delay_spent += jitter_delay
 
                 if progress_callback:
+                    engine_label = "Tavily AI" if self.engine == "tavily" else "DuckDuckGo"
                     progress_callback(
-                        f"⏳ Polite rate-limit delay: resting {jitter_delay:.3f}s before query [{idx}/{len(queries)}]..."
+                        f"⏳ [{engine_label}] Polite delay: resting {jitter_delay:.3f}s before query [{idx}/{len(queries)}]..."
                     )
                 time.sleep(jitter_delay)
 
             if progress_callback:
-                progress_callback(f"🔍 [{idx}/{len(queries)}] Scraping signal: '{q}'")
+                engine_badge = "[Tavily AI]" if self.engine == "tavily" else "[DuckDuckGo]"
+                progress_callback(f"🔍 {engine_badge} [{idx}/{len(queries)}] Scraping: '{q}'")
 
             results, error = self._search_single(q)
             if error:
@@ -62,6 +73,7 @@ class SearchTool:
                 all_results.extend(results)
 
         metadata = {
+            "engine_used": self.engine,
             "total_queries_attempted": len(queries),
             "successful_queries": successful_queries,
             "failed_queries": len(failures),
@@ -72,10 +84,54 @@ class SearchTool:
         return all_results, metadata
 
     def _search_single(self, query: str) -> Tuple[List[Dict[str, str]], str]:
-        """Perform a single search query with automatic retry on rate-limit."""
+        """Perform search query via configured engine."""
         if self.engine == "mock":
             return self._explicit_test_mock(query), ""
 
+        if self.engine == "tavily" and self.tavily_api_key:
+            return self._search_tavily(query)
+
+        return self._search_ddgs(query)
+
+    def _search_tavily(self, query: str) -> Tuple[List[Dict[str, str]], str]:
+        """Query Tavily AI search API."""
+        try:
+            payload = {
+                "api_key": self.tavily_api_key,
+                "query": query,
+                "search_depth": "basic",
+                "max_results": self.max_results,
+                "include_raw_content": False,
+            }
+            with httpx.Client(timeout=15.0) as client:
+                resp = client.post("https://api.tavily.com/search", json=payload)
+                if resp.status_code != 200:
+                    err_info = resp.text[:150]
+                    return [], f"Tavily API HTTP {resp.status_code}: {err_info}"
+
+                data = resp.json()
+                results = []
+                for item in data.get("results", []):
+                    title = item.get("title", "").strip()
+                    snippet = item.get("content", "").strip()
+                    link = item.get("url", "").strip()
+                    if title and snippet:
+                        results.append({
+                            "title": title,
+                            "snippet": snippet,
+                            "link": link,
+                            "query": query,
+                        })
+
+                if not results:
+                    return [], f"Zero search results returned by Tavily for '{query}'"
+                return results, ""
+
+        except Exception as e:
+            return [], f"Tavily search failed for '{query}': {str(e)}"
+
+    def _search_ddgs(self, query: str) -> Tuple[List[Dict[str, str]], str]:
+        """Query DuckDuckGo scraper with rate-limit and ISP certificate error handling."""
         max_attempts = 2
         for attempt in range(1, max_attempts + 1):
             try:
@@ -105,7 +161,16 @@ class SearchTool:
 
             except Exception as e:
                 err_str = str(e)
-                # Check for rate limit or 202/429
+
+                # Check for Indonesian ISP DNS hijacking (Internet Positif / IOH interception)
+                if "ioh.co.id" in err_str or "certificate" in err_str:
+                    friendly_err = (
+                        "Indonesian ISP blocked DuckDuckGo (DNS Hijacked to *.ioh.co.id). "
+                        "Recommendation: Add TAVILY_API_KEY in .env to bypass ISP filtering completely."
+                    )
+                    logger.warning(friendly_err)
+                    return [], friendly_err
+
                 is_rate_limit = "202" in err_str or "429" in err_str or "ratelimit" in err_str.lower()
                 if is_rate_limit and attempt < max_attempts:
                     cool_down = random.uniform(8.0, 12.0)

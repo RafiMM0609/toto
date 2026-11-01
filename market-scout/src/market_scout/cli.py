@@ -117,16 +117,33 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     except Exception as e:
         checks.append(("Config File", f"Error parsing: {e}", False))
 
-    # 5. Search Engine Latency & Anti-Bot Check
+    # 5. Search Engine & Tavily Key Check
     try:
+        tavily_key = cfg.search.get_tavily_api_key()
+        has_tavily = bool(tavily_key and len(tavily_key) > 5)
+        tavily_masked = f"{tavily_key[:7]}...{tavily_key[-4:]}" if has_tavily else "Not set (Using DuckDuckGo fallback)"
+        checks.append(("Tavily AI Key (Recommended)", tavily_masked, True))
+
+        engine = cfg.search.get_effective_engine()
         from .tools.search import SearchTool
-        st = SearchTool(engine="duckduckgo", max_results=1)
+        st = SearchTool(
+            engine=engine,
+            max_results=1,
+            tavily_api_key=tavily_key,
+        )
         t0 = time.time()
         results, err = st._search_single("test health query")
         latency = time.time() - t0
         search_ok = bool(results and not err)
-        search_info = f"Responsive ({latency:.2f}s latency)" if search_ok else f"Blocked/Timed out: {err[:40]}"
-        checks.append(("DuckDuckGo Live Search Engine", search_info, search_ok))
+
+        if "ioh.co.id" in err:
+            search_info = "ISP blocked DDG (*.ioh.co.id). Add TAVILY_API_KEY to fix."
+        elif search_ok:
+            search_info = f"Engine: {engine.upper()} ({latency:.2f}s latency)"
+        else:
+            search_info = f"Failed ({engine}): {err[:45]}"
+
+        checks.append((f"Active Search Engine ({engine.upper()})", search_info, search_ok))
     except Exception as e:
         checks.append(("Search Engine", f"Import/Execution error: {e}", False))
 

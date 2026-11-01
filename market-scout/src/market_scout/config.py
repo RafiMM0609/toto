@@ -107,11 +107,33 @@ class LLMConfig(BaseModel):
 
 class SearchConfig(BaseModel):
     enabled: bool = True
-    engine: str = "duckduckgo"
+    engine: str = "auto"  # auto | tavily | duckduckgo | mock
+    tavily_api_key_env: str = "TAVILY_API_KEY"
+    tavily_api_key: Optional[str] = None
     max_queries: int = 10
     max_results_per_query: int = 6
     min_delay_seconds: float = 2.5
     max_delay_seconds: float = 5.5
+
+    def get_tavily_api_key(self) -> str:
+        """Resolve Tavily API Key from direct config or environment variable."""
+        key = self.tavily_api_key or os.getenv(self.tavily_api_key_env) or os.getenv("TAVILY_API_KEY", "")
+        # Filter out placeholder template keys
+        if "your_tavily" in key or not key.strip():
+            return ""
+        return key.strip()
+
+    def get_effective_engine(self) -> str:
+        """
+        Auto-detect search engine.
+        If engine is 'auto', automatically use Tavily if TAVILY_API_KEY is found,
+        otherwise fallback to DuckDuckGo.
+        """
+        if self.engine == "mock":
+            return "mock"
+        if self.engine == "tavily" or (self.engine == "auto" and bool(self.get_tavily_api_key())):
+            return "tavily"
+        return "duckduckgo"
 
 
 class WebhookConfig(BaseModel):

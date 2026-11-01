@@ -21,10 +21,11 @@ class ScoutAgent:
         self.llm_cfg = llm_cfg
         self.search_cfg = search_cfg
         self.search_tool = SearchTool(
-            engine=search_cfg.engine,
+            engine=search_cfg.get_effective_engine(),
             max_results=search_cfg.max_results_per_query,
             min_delay=search_cfg.min_delay_seconds,
             max_delay=search_cfg.max_delay_seconds,
+            tavily_api_key=search_cfg.get_tavily_api_key(),
         )
         self.llm_client = llm_client
         self.model = llm_cfg.get_model_for_agent("scout")
