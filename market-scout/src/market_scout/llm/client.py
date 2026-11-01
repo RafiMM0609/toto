@@ -49,7 +49,7 @@ class UniversalLLMClient:
         system_prompt: str = "You are a senior market research analyst.",
         model: Optional[str] = None,
         temperature: float = 0.3,
-        max_tokens: int = 8000,
+        max_tokens: int = 16000,
     ) -> str:
         """Generate response with polite pre-call jitter, retry, and clean error propagation."""
         target_model = model or self.config.default_model
@@ -65,12 +65,14 @@ class UniversalLLMClient:
 
         # Configure OpenRouter provider/hoster routing preferences if provided
         extra_body = {}
-        providers = self.config.get_openrouter_providers()
-        if "openrouter" in self.base_url and providers:
-            extra_body["provider"] = {
-                "order": providers,
-                "allow_fallbacks": True,
-            }
+        if "openrouter" in self.base_url:
+            extra_body["include_reasoning"] = False
+            providers = self.config.get_openrouter_providers()
+            if providers:
+                extra_body["provider"] = {
+                    "order": providers,
+                    "allow_fallbacks": True,
+                }
 
         retries = 3
         for attempt in range(retries + 1):

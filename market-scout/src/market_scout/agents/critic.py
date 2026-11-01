@@ -166,5 +166,13 @@ List the verified sources, queries, and key signals detected during this run.
             system_prompt=system_prompt,
             model=self.model,
             temperature=0.25,
+            max_tokens=16000,
         )
-        return final_report
+
+        # Ensure clean Markdown start by trimming any preamble thoughts before the header
+        if "# 📊" in final_report:
+            final_report = "# 📊" + final_report.split("# 📊", 1)[1]
+        elif "# " in final_report:
+            final_report = "# " + final_report.split("# ", 1)[1]
+
+        return final_report.strip()
