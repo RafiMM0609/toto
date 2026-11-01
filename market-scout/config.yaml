@@ -46,7 +46,7 @@ llm:
 search:
   enabled: true
   engine: "auto" # auto | tavily | duckduckgo | mock
-  max_queries: 10 # Number of search query vectors (Reddit, Reviews, Pricing, Trends)
+  max_queries: 13 # Number of search query vectors (Reddit, Reviews, Pricing, Trends, HN, GitHub, Post-Mortems)
   max_results_per_query: 6 # Snippets harvested per query
   # Polite randomized jitter between requests (human-like behavior)
   min_delay_seconds: 2.5

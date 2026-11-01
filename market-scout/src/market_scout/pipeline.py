@@ -75,8 +75,8 @@ class MarketScoutPipeline:
         ))
 
         try:
-            # Step 1: Scout Deep 10-Vector Gathering & Provenance Check
-            console.print("[1/3] 📡 [bold yellow]Agent 1 (The Scout)[/bold yellow] initiating deep multi-vector scan (10 queries with polite jitter)...")
+            # Step 1: Scout Deep Multi-Vector Gathering & Provenance Check
+            console.print(f"[1/3] 📡 [bold yellow]Agent 1 (The Scout)[/bold yellow] initiating deep multi-vector scan ({self.config.search.max_queries} queries with polite jitter)...")
 
             def scout_progress(msg: str) -> None:
                 console.print(f"     [dim]{msg}[/dim]")

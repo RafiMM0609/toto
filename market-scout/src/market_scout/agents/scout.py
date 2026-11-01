@@ -1,4 +1,4 @@
-"""Agent 1: The Scout - Deep 10-Vector Data Gathering with Polite Microsecond Delays."""
+"""Agent 1: The Scout - Deep Multi-Vector Data Gathering with Polite Microsecond Delays."""
 
 import json
 from datetime import datetime
@@ -9,7 +9,7 @@ from ..tools.search import SearchTool
 
 
 class ScoutAgent:
-    """The Scout gathers deep market intelligence across 10 distinct search vectors."""
+    """The Scout gathers deep market intelligence across multiple distinct search vectors."""
 
     def __init__(
         self,
@@ -104,7 +104,7 @@ Return ONLY a valid JSON object:
         return self.market_cfg.competitors
 
     def build_deep_queries(self, comps: Optional[List[str]] = None) -> List[str]:
-        """Construct up to 10 prioritized multi-vector intelligence queries."""
+        """Construct prioritized multi-vector intelligence queries."""
         if comps is None:
             comps = self.market_cfg.competitors
         niche = self.market_cfg.niche
@@ -114,7 +114,7 @@ Return ONLY a valid JSON object:
         secondary_comp = comps[1] if len(comps) > 1 else primary_comp
         current_year = datetime.now().year
 
-        # 10 Multi-vector search queries designed for diverse footprint & rich signal
+        # Multi-vector search queries designed for diverse footprint & rich signal
         candidate_queries = [
             # Vector 1: Reddit Real Consumer Grievances
             f'site:reddit.com "{primary_comp}" complaints OR problems',
@@ -136,6 +136,12 @@ Return ONLY a valid JSON object:
             (keywords[0] if keywords else f'"{niche}" emerging trends {current_year}'),
             # Vector 10: Industry Disruption & Future Outlook
             (keywords[1] if len(keywords) > 1 else f'"{niche}" market growth challenges {current_year}'),
+            # Vector 11: Hacker News Community Sentiment & Technical Critique
+            f'site:news.ycombinator.com "{primary_comp}" alternative OR pricing OR complaints {current_year}',
+            # Vector 12: GitHub Issues Bug Reports & Engineering Friction
+            f'site:github.com "{primary_comp}" issues "bug" OR "broken" OR "not working" {current_year}',
+            # Vector 13: Engineering Migration Post-Mortems & Enterprise Defection
+            f'"{primary_comp}" "why we switched" OR "why we left" OR "migrated away from" {current_year}',
         ]
 
         # Limit to configured max_queries
@@ -143,7 +149,7 @@ Return ONLY a valid JSON object:
 
     def run(self, progress_callback: Optional[Callable[[str], None]] = None) -> Tuple[str, Dict[str, Any]]:
         """
-        Execute deep 10-query search with randomized polite delays.
+        Execute deep multi-vector search with randomized polite delays.
         Returns:
             (packet_text, metadata)
         """
@@ -179,7 +185,7 @@ Return ONLY a valid JSON object:
         )
 
         data_provenance_header = (
-            f"DATA INTEGRITY STATUS (Deep 10-Vector Scan):\n"
+            f"DATA INTEGRITY STATUS (Deep {search_meta['total_queries_attempted']}-Vector Scan):\n"
             f"- Total Search Vectors: {search_meta['total_queries_attempted']}\n"
             f"- Successful Live Queries: {search_meta['successful_queries']}\n"
             f"- Failed/Blocked Queries: {search_meta['failed_queries']}\n"

@@ -30,7 +30,7 @@
                     │
                     ▼
      ┌─────────────────────────────┐
-     │  📡 AGENT 1: THE SCOUT      │ ── (10 Search Vectors + Randomized Polite Jitter 2.5s-5.5s)
+     │  📡 AGENT 1: THE SCOUT      │ ── (13 Search Vectors + Randomized Polite Jitter 2.5s-5.5s)
      └──────────────┬──────────────┘
                     │ (High-Signal Data Packet + Provenance Metadata)
                     ▼
@@ -136,7 +136,7 @@ llm:
 search:
   enabled: true
   engine: "auto" # auto | tavily | duckduckgo | mock
-  max_queries: 10
+  max_queries: 13
   max_results_per_query: 6
   min_delay_seconds: 2.5
   max_delay_seconds: 5.5
