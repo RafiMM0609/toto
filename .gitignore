@@ -1,17 +1,20 @@
 # Virtual environments
 .venv/
 **/.venv/
+env/
+venv/
 
-# Secrets & Environment variables
+# Secrets & Environment variables (STRICT)
 .env
 **/.env
 *.env
+!.env.example
 
 # Python Cache & Bytecode
 __pycache__/
 **/__pycache__/
 *.py[oc]
-*.egg-info
+*.egg-info/
 dist/
 build/
 
@@ -23,7 +26,25 @@ build/
 
 # SQLite Database & Telemetry Ledger
 *.db
+*.sqlite
+*.sqlite3
 **/market_scout_ledger.db
+
+# Logs & Crash Dumps
 *.log
-**/reports/*.log
-reports/CRASH_*.log
+**/*.log
+
+# Local binary tools
+.bin/
+**/.bin/
+
+# Generated execution reports & local databases
+reports/*
+!reports/.gitkeep
+market-scout/reports/*
+!market-scout/reports/.gitkeep
+
+# OS / Editor artifacts
+.DS_Store
+.idea/
+.vscode/
