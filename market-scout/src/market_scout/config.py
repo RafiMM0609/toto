@@ -13,11 +13,11 @@ load_dotenv()
 
 class MarketConfig(BaseModel):
     niche: str = Field(default="AI Marketing Tools")
-    target_audience: str = Field(default="Marketers and creators")
+    target_audience: str = Field(default="")
     competitors: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)
-    geography: str = Field(default="Global")
-    auto_discover_competitors: bool = Field(default=True)
+    geography: str = Field(default="Global & Indonesia")
+    auto_discover: bool = Field(default=True)
 
     def get_effective_competitors(self) -> List[str]:
         """Resolve competitors from .env or config, or return empty to trigger auto-discovery."""

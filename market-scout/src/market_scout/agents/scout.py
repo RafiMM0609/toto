@@ -30,47 +30,77 @@ class ScoutAgent:
         self.llm_client = llm_client
         self.model = llm_cfg.get_model_for_agent("scout")
 
-    def resolve_competitors(self, progress_callback: Optional[Callable[[str], None]] = None) -> List[str]:
+    def prepare_market_context(self, progress_callback: Optional[Callable[[str], None]] = None) -> List[str]:
         """
-        Dynamically discover top competitors for the niche if not provided or empty.
-        Prevents static hardcoded competitor leakage when niche is changed.
+        Zero-Config Autonomous Profiling:
+        If target_audience, competitors, or keywords are omitted,
+        The Scout automatically discovers and infers them using AI so the user
+        only needs to specify the 'niche' without manual configuration overhead.
         """
-        comps = self.market_cfg.get_effective_competitors()
-        if comps:
-            return comps
+        needs_audience = not bool(self.market_cfg.target_audience.strip())
+        needs_comps = not bool(self.market_cfg.get_effective_competitors())
+        needs_keywords = not bool(self.market_cfg.keywords)
+
+        if not (needs_audience or needs_comps or needs_keywords):
+            # Everything already provided manually
+            return self.market_cfg.get_effective_competitors()
 
         if progress_callback:
-            progress_callback(f"🔎 Auto-discovering top direct competitors for niche: '{self.market_cfg.niche}'...")
+            progress_callback(f"🧠 Zero-Config Auto-Profiling for niche: '{self.market_cfg.niche}'...")
 
-        prompt = f"""Identify the top 3 to 4 direct, real-world competitor products or services for:
-Niche: {self.market_cfg.niche}
-Geography: {self.market_cfg.geography}
-Target Audience: {self.market_cfg.target_audience}
+        prompt = f"""You are a senior market intelligence director. 
+A business owner has specified only the following target niche:
+- Niche: '{self.market_cfg.niche}'
+- Geography: '{self.market_cfg.geography}'
 
-Return a comma-separated list of ONLY their brand/product names, without numbers, bullets, or extra text.
-Example format: BrandA, BrandB, BrandC"""
+Analyze this niche and return a valid JSON object with the missing intelligence profile:
+1. "target_audience": A sharp 1-sentence profile of the ideal buyer persona and their core frustration.
+2. "competitors": An array of the top 3 to 4 real-world direct competitor brand or product names.
+3. "keywords": An array of 3 distinct search phrases potential buyers use to find alternatives or reviews.
+
+Return ONLY a valid JSON object:
+{{
+  "target_audience": "...",
+  "competitors": ["Competitor1", "Competitor2", "Competitor3"],
+  "keywords": ["search phrase 1", "search phrase 2", "search phrase 3"]
+}}"""
 
         try:
-            resp = self.llm_client.generate(
+            raw_resp = self.llm_client.generate(
                 prompt=prompt,
-                system_prompt="You are a market intelligence researcher. Return ONLY comma-separated brand names.",
+                system_prompt="You are a market researcher. Return JSON only.",
                 model=self.model,
-                temperature=0.1,
-                max_tokens=60,
+                temperature=0.2,
+                max_tokens=250,
             )
-            discovered = [c.strip() for c in resp.split(",") if c.strip() and len(c.strip()) < 40]
-            if discovered:
+            import re
+            match = re.search(r"\{.*\}", raw_resp, re.DOTALL)
+            if match:
+                data = json.loads(match.group(0))
+                if needs_audience and data.get("target_audience"):
+                    self.market_cfg.target_audience = str(data["target_audience"]).strip()
+
+                if needs_comps and data.get("competitors"):
+                    self.market_cfg.competitors = [str(c).strip() for c in data["competitors"] if str(c).strip()]
+
+                if needs_keywords and data.get("keywords"):
+                    self.market_cfg.keywords = [str(k).strip() for k in data["keywords"] if str(k).strip()]
+
                 if progress_callback:
-                    progress_callback(f"✓ Dynamically identified competitors: {', '.join(discovered)}")
-                self.market_cfg.competitors = discovered
-                return discovered
+                    comps_str = ", ".join(self.market_cfg.competitors)
+                    progress_callback(f"   ✓ Inferred Audience : {self.market_cfg.target_audience}")
+                    progress_callback(f"   ✓ Found Competitors : {comps_str}")
+                    progress_callback(f"   ✓ Generated Queries : {', '.join(self.market_cfg.keywords)}")
+
         except Exception as e:
             if progress_callback:
-                progress_callback(f"⚠️ Auto-discovery fallback: {e}")
+                progress_callback(f"⚠️ Auto-profiling fallback: {e}")
 
-        fallback = [self.market_cfg.niche]
-        self.market_cfg.competitors = fallback
-        return fallback
+        # Ensure competitors has at least a fallback
+        if not self.market_cfg.competitors:
+            self.market_cfg.competitors = [self.market_cfg.niche]
+
+        return self.market_cfg.competitors
 
     def build_deep_queries(self, comps: Optional[List[str]] = None) -> List[str]:
         """Construct up to 10 prioritized multi-vector intelligence queries."""
@@ -115,7 +145,7 @@ Example format: BrandA, BrandB, BrandC"""
         Returns:
             (packet_text, metadata)
         """
-        comps = self.resolve_competitors(progress_callback=progress_callback)
+        comps = self.prepare_market_context(progress_callback=progress_callback)
         queries = self.build_deep_queries(comps)
         if progress_callback:
             progress_callback(f"📋 Formulated {len(queries)} deep intelligence search vectors.")

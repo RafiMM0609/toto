@@ -2,23 +2,17 @@
 # Market Scout - Configuration File
 # ==========================================
 
-# 1. Target Riset Pasar
+# 1. Target Riset Pasar (Zero-Config Supported)
+# CUKUP ISI NICHE INI SAJA!
+# Semua field di bawah (target_audience, competitors, keywords) adalah OPSIONAL.
+# Jika dikosongkan ([] atau ""), AI akan otomatis memetakan audiens, kompetitor riil,
+# dan kata kunci pencarian yang paling relevan untuk industri tersebut.
 market:
   niche: "AI Marketing & Content Automation Tools"
-  target_audience: "Digital Marketer, Agency Owner, & Solo Creator"
-  # Daftar kompetitor spesifik (Bisa dikosongkan `competitors: []` agar Scout
-  # mendeteksi kompetitor secara dinamis/otomatis menggunakan AI!)
-  # Atau override via CLI: `market-scout run --competitors "A, B, C"` atau di .env
-  competitors:
-    - "Copy.ai"
-    - "Jasper.ai"
-    - "Writesonic"
-  keywords:
-    - "ai marketing tool review"
-    - "jasper ai alternative reddit"
-    - "copy ai pricing complaints"
-    - "ai content workflow automation 2026"
-  geography: "Global (English) & Indonesia (Lokal)"
+  target_audience: "" # Opsional (otomatis dianalisis AI jika kosong)
+  competitors: []     # Opsional (otomatis dideteksi AI jika kosong)
+  keywords: []        # Opsional (otomatis dirumuskan AI jika kosong)
+  geography: "Global & Indonesia"
 
 # 2. Konfigurasi LLM (OpenRouter Primary)
 # OpenRouter memberi akses ke semua model top dunia (Claude, Gemini, DeepSeek, GPT-4o, Llama)
