@@ -13,6 +13,8 @@ market:
   competitors: []     # Opsional (otomatis dideteksi AI jika kosong)
   keywords: []        # Opsional (otomatis dirumuskan AI jika kosong)
   geography: "Global"
+  # Target platform showoff/distribusi: "x" (Twitter/Tech Twitter) | "linkedin" | "general"
+  platform: "x"
 
 # 2. Konfigurasi LLM (OpenRouter Primary)
 # OpenRouter memberi akses ke semua model top dunia (Claude, Gemini, DeepSeek, GPT-4o, Llama)

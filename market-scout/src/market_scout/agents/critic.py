@@ -101,9 +101,54 @@ Return a JSON object with this exact schema:
             else "🟠 **OFFLINE / SIMULATED DATA WARNING** (Live web search failed or was unreachable)"
         )
 
+        target_platform = (getattr(self.market_cfg, "platform", "x") or "x").lower()
+        if "x" in target_platform or "twitter" in target_platform:
+            platform_section = """
+---
+
+## 📢 7. Showoff Distribution Kit (X / Tech Twitter Playbook)
+Translate the verified competitor vulnerabilities, the strategic wedge, and the ICE P1 action into an authoritative, high-conversion X (Twitter) distribution package:
+
+### 7.1 Viral Hook Options (Pilihan Hook Pembuka)
+Provide 3 high-impact hook variations tailored for Tech Twitter:
+- **Hook 1 (The Teardown / Post-Mortem Hook)**: Shocking real-world failure / number teardown (e.g. leading with public competitor mistakes or cost waste).
+- **Hook 2 (The Uncomfortable Truth / Industry Anti-Consensus)**: Calling out the hidden friction, bloated features, or pricing opacity incumbents hide.
+- **Hook 3 (The Contrarian Builder Framework)**: High-conviction perspective on how the market is shifting.
+
+### 7.2 Complete Viral Thread Sequence (Draf Thread 5-6 Tweet Lengkap)
+Write out the entire ready-to-post thread tweet by tweet:
+- `[Tweet 1]`: The chosen hook + curiosity cliffhanger + thread emoji.
+- `[Tweet 2]`: Contextual setup & Failure Point 1 (sourced directly to verified data/signals).
+- `[Tweet 3]`: Failure Point 2 (the operational reality competitors broke on).
+- `[Tweet 4]`: Current market friction (pricing opacity, unaddressed user complaints).
+- `[Tweet 5]`: The New Paradigm / The Strategic Wedge (why our integration/simplicity angle wins).
+- `[Tweet 6]`: The Strong Takeaway & Open Discussion Call-To-Action (asking readers for their experience/perspective).
+
+### 7.3 Visual Asset & Screenshot Blueprint
+Describe the exact visual asset (e.g., Mermaid architecture diagram, comparison table screenshot, or before/after workflow) that should accompany Tweet 1 to maximize bookmarks and retweets.
+"""
+        elif "linkedin" in target_platform:
+            platform_section = """
+---
+
+## 📢 7. Showoff Distribution Kit (LinkedIn Executive Playbook)
+Translate the verified competitor gaps and market wedge into a high-authority LinkedIn executive thought-leadership post and carousel blueprint:
+1. **3 Executive Hook Variations**: Data-backed, strategic, and professional.
+2. **Full LinkedIn Thought-Leadership Post**: 1,200 - 1,600 characters with crisp bullet formatting and discussion prompt.
+3. **5-Slide Carousel Blueprint**: Slide-by-slide script for high-performing PDF carousels.
+"""
+        else:
+            platform_section = """
+---
+
+## 📢 7. Showoff Distribution Kit (Multi-Channel Playbook)
+Provide 2 ready-to-post content assets: one punchy short-form viral thread (X style) and one authoritative long-form post (LinkedIn style) based on the top verified competitor gaps.
+"""
+
         user_prompt = f"""Compile the final executive report.
 Target Niche: {self.market_cfg.niche}
 Target Audience: {self.market_cfg.target_audience}
+Target Platform: {target_platform.upper()}
 Date: {now_str}
 Audit Score: {audit_score}/10
 Provenance: {provenance_badge}
@@ -119,6 +164,7 @@ REQUIRED DOCUMENT STRUCTURE:
 # 📊 MARKET SCOUT EXECUTIVE INTELLIGENCE REPORT
 **Target Niche:** {self.market_cfg.niche}  
 **Date Generated:** {now_str}  
+**Target Platform:** {target_platform.upper()}  
 **Data Provenance:** {provenance_badge}  
 **Research Quality & Audit Score:** {audit_score}/10 — *{critique_notes}*
 
@@ -159,6 +205,7 @@ Format as a table with columns:
 
 ## 🔍 6. Research Methodology & Evidence Trail
 List the verified sources, queries, and key signals detected during this run.
+{platform_section}
 """
 
         final_report = self.llm_client.generate(

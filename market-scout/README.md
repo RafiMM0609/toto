@@ -78,6 +78,9 @@ uv run market-scout run
 
 # Override niche langsung dari terminal
 uv run market-scout run --niche "B2B SaaS HRIS untuk Perusahaan Manufaktur"
+
+# Target platform showoff (X / Twitter, LinkedIn) untuk generate Viral Thread Kit
+uv run market-scout run --niche "AI Code Review Tool" --platform x
 ```
 
 ### 4. Bantuan Jadwal Otomatis (`cron-help`)

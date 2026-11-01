@@ -34,6 +34,9 @@ def cmd_run(args: argparse.Namespace) -> None:
     if getattr(args, "geography", None):
         config.market.geography = args.geography
 
+    if getattr(args, "platform", None):
+        config.market.platform = args.platform
+
     pipeline = MarketScoutPipeline(config)
     pipeline.run()
 
@@ -271,6 +274,10 @@ def main() -> None:
     run_parser.add_argument(
         "--geography", "--geo", type=str, default=None,
         help="Target market geography (e.g. 'Global', 'US', 'Southeast Asia', 'Indonesia')"
+    )
+    run_parser.add_argument(
+        "--platform", "-p", type=str, default=None,
+        help="Target showoff / distribution platform: 'x' (Twitter), 'linkedin', or 'general'"
     )
 
     # history command
