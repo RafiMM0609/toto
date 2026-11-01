@@ -53,13 +53,13 @@ YOUR MANDATE:
 Synthesize this intelligence into a deep analytical report featuring the following THREE required sections:
 
 ---
-### 1. Competitor Gap Matrix (Tabel Analisis Celah Kompetitor) [CORE ANCHOR]
+### 1. Competitor Gap Matrix (Competitor Vulnerability & Gap Analysis) [CORE ANCHOR]
 Markdown table with columns:
 | Competitor | Primary USP | Pricing Model & Friction | Critical Vulnerability (Customer Complaints) | Our Exploitable Attack Angle |
 Fill this out for each competitor. If data was insufficient in the Scout packet, explicitly state 'Data not captured'.
 
 ---
-### 2. Situational Strategic Lens (Matriks Situasional Adaptif) [DYNAMIC SELECTION]
+### 2. Situational Strategic Lens (Adaptive Situational Matrix) [DYNAMIC SELECTION]
 Diagnose the dominant market reality from the Scout data and select EXACTLY ONE of the following 4 strategic lenses that best matches the findings:
 
 - [LENS A] Blue Ocean EREC Matrix (Eliminate - Reduce - Raise - Create)

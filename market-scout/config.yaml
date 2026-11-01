@@ -2,62 +2,61 @@
 # Market Scout - Configuration File
 # ==========================================
 
-# 1. Target Riset Pasar (Zero-Config Supported)
-# CUKUP ISI NICHE INI SAJA!
-# Semua field di bawah (target_audience, competitors, keywords) adalah OPSIONAL.
-# Jika dikosongkan ([] atau ""), AI akan otomatis memetakan audiens, kompetitor riil,
-# dan kata kunci pencarian yang paling relevan untuk industri tersebut.
+# 1. Market Research Target (Zero-Config Supported)
+# ONLY NICHE IS REQUIRED!
+# All fields below (target_audience, competitors, keywords) are OPTIONAL.
+# If left empty ([] or ""), the AI dynamically discovers target audiences,
+# real competitors, and high-signal search vectors for that industry.
 market:
   niche: "AI Marketing & Content Automation Tools"
-  target_audience: "" # Opsional (otomatis dianalisis AI jika kosong)
-  competitors: []     # Opsional (otomatis dideteksi AI jika kosong)
-  keywords: []        # Opsional (otomatis dirumuskan AI jika kosong)
+  target_audience: "" # Optional (inferred dynamically by AI if omitted)
+  competitors: []     # Optional (discovered dynamically by AI if omitted)
+  keywords: []        # Optional (formulated dynamically by AI if omitted)
   geography: "Global"
-  # Target platform showoff/distribusi: "x" (Twitter/Tech Twitter) | "linkedin" | "general"
+  # Target distribution/showoff platform: "x" (Twitter) | "linkedin" | "general"
   platform: "x"
 
-# 2. Konfigurasi LLM (OpenRouter Primary)
-# OpenRouter memberi akses ke semua model top dunia (Claude, Gemini, DeepSeek, GPT-4o, Llama)
-# CATATAN: Semua model di bawah bisa di-override langsung lewat .env!
+# 2. LLM Configuration (OpenRouter Primary)
+# OpenRouter provides access to top models (DeepSeek, Claude, GPT-4o, Gemini, Llama)
+# NOTE: All models below can be overridden directly via .env!
 llm:
   provider: "openrouter"
   hoster_base_url: "https://openrouter.ai/api/v1"
   api_key_env: "OPENROUTER_API_KEY"
   
-  # Model default jika agent_models tidak dispesifikasi (Override via DEFAULT_LLM_MODEL di .env)
+  # Default model if agent_models is not specified (Override via DEFAULT_LLM_MODEL in .env)
   default_model: "deepseek/deepseek-chat"
   
-  # Alokasi model per-agent (OpenRouter):
+  # Per-agent model allocation:
   agent_models:
-    # Scout: model cepat & hemat token (Override via SCOUT_LLM_MODEL di .env)
+    # Scout: fast & token-efficient (Override via SCOUT_LLM_MODEL in .env)
     scout: "deepseek/deepseek-chat"
-    # Analyst: model penalaran analitis mendalam (Override via ANALYST_LLM_MODEL di .env)
+    # Analyst: deep analytical reasoning (Override via ANALYST_LLM_MODEL in .env)
     analyst: "deepseek/deepseek-chat"
-    # Critic: model evaluasi audit ketat (Override via CRITIC_LLM_MODEL di .env)
+    # Critic: rigorous audit & quality gate (Override via CRITIC_LLM_MODEL in .env)
     critic: "deepseek/deepseek-chat"
 
-  # Routing Hoster/Provider di OpenRouter (dipisah koma).
-  # Urutan prioritas hoster yang diinginkan (Override via OPENROUTER_PROVIDERS di .env).
-  # Contoh: "Anthropic,Together,DeepInfra,Hyperbolic" atau kosongkan untuk auto-routing OpenRouter.
+  # Preferred OpenRouter hosters/providers (comma-separated).
+  # E.g. "Anthropic,Together,DeepInfra" or leave empty for OpenRouter auto-routing.
   openrouter_providers: ""
 
-# 3. Pengaturan Pencarian Mendalam (Deep Scout Gathering)
-# Mendukung Tavily AI (Bebas blokir Internet Positif) & DuckDuckGo (Free fallback).
-# Rekomendasi: Gunakan "auto" agar otomatis memakai Tavily jika TAVILY_API_KEY terdeteksi di .env.
+# 3. Deep Multi-Vector Web Search
+# Supports Tavily AI (official API) and DuckDuckGo (free fallback).
+# Recommendation: Set to "auto" to automatically use Tavily if TAVILY_API_KEY is detected in .env.
 search:
   enabled: true
   engine: "auto" # auto | tavily | duckduckgo | mock
-  max_queries: 10 # Total variasi query pencarian yang dijalankan (Reddit, Review, Pricing, Trends)
-  max_results_per_query: 6 # Jumlah snippet yang diambil per query
-  # Jeda acak antar request (human-like behavior dengan random float/microsecond)
+  max_queries: 10 # Number of search query vectors (Reddit, Reviews, Pricing, Trends)
+  max_results_per_query: 6 # Snippets harvested per query
+  # Polite randomized jitter between requests (human-like behavior)
   min_delay_seconds: 2.5
   max_delay_seconds: 5.5
 
-# 4. Pengaturan Laporan (Reporting & Output)
+# 4. Output & Reporting
 output:
   reports_dir: "reports"
   format: "markdown"
-  # Webhook notifikasi (opsional, jika ingin dikirim otomatis ke Discord/Slack/Telegram)
+  # Webhook notifications (optional Discord / Slack Block Kit)
   webhook:
     enabled: false
     url: "" # e.g. https://discord.com/api/webhooks/...

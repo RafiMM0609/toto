@@ -1,126 +1,127 @@
 # 🛰️ Market Scout (Enterprise Edition)
 
 > **Autonomous 3-Agent Market Intelligence & Competitive Research System**  
-> Ditenagai oleh **OpenRouter** dengan arsitektur produksi kelas enterprise: **OS-Level Process Locking**, **Persistent SQLite Audit Ledger**, **Telemetry Token Tracking**, dan **Real Quality Gate Self-Correction Loop**.
+> Powered by **OpenRouter** and designed with enterprise-grade architecture: **OS-Level Process Locking**, **Persistent SQLite Audit Ledger**, **Telemetry Token Tracking**, **Adaptive Strategic Framework Selection**, and a **Real Quality Gate Self-Correction Loop**.
 
 ---
 
-## 🏛️ Mengapa Ini "Enterprise Grade" (Bukan Sekadar PoC)?
+## 🏛️ Why Enterprise-Grade (Not Just Another PoC)?
 
-| Aspek | Standard Proof of Concept (PoC) | **Market Scout (Enterprise Grade)** |
+| Aspect | Standard Proof of Concept (PoC) | **Market Scout (Enterprise Grade)** |
 | :--- | :--- | :--- |
-| **Concurrency & Lock** | Cronjob bertabrakan dan bikin server macet | **OS-Level POSIX File Lock (`.market_scout.lock`)** mencegah duplikasi proses secara aman |
-| **Audit & History** | Laporan cuma file teks acak di folder | **Persistent SQLite Ledger (`market_scout_ledger.db`)** mencatat riwayat run, skor audit, token, dan latency |
-| **Data Contracts** | Antar-agen cuma saling lempar string bebas | **Pydantic Data Contracts** memvalidasi struktur matriks dan konsistensi matematis |
-| **Anti-Bot / Abuse** | Request ditembak cepat $\rightarrow$ IP diblokir | **Randomized Microsecond Jitter** (`2.5s - 5.5s`) meniru perilaku manusia + auto-retry saat rate limit |
-| **Observability** | Kalau cronjob gagal, mati diam-diam | **Crash Diagnostics Dump (`CRASH_*.log`)** + CLI `doctor` & `history` untuk inspeksi kesehatan sistem |
+| **Concurrency & Locking** | Concurrent cronjobs collide and hang the host | **OS-Level POSIX File Lock (`.market_scout.lock`)** ensures safe, single-instance execution |
+| **Audit & History** | Random markdown files scattered across folders | **Persistent SQLite Ledger (`market_scout_ledger.db`)** records every run UUID, audit score, token usage, and latency |
+| **Data Contracts** | Unvalidated free-text passing between agents | **Pydantic Data Contracts** validate matrix structures and mathematical calculations |
+| **Anti-Bot / Abuse** | Burst-firing requests trigger IP bans | **Polite Randomized Jitter** (`2.5s - 5.5s` search + pre-call LLM delays) mimics human research behavior |
+| **Observability** | Silent failures on cron execution | **Crash Diagnostic Dumps (`CRASH_*.log`)** + CLI `doctor` & `history` for deep system health inspection |
+| **Distribution Ready** | Output stops at raw analysis | **Showoff Distribution Kit** generates ready-to-post viral threads for X (Twitter) and executive LinkedIn posts |
 
 ---
 
-## 🌟 Arsitektur Sistem
+## 🌟 System Architecture
 
 ```
       [ ⏰ Linux Cronjob / Trigger ]
                     │
                     ▼
      ┌─────────────────────────────┐
-     │  🔒 OS-Level Process Lock   │ ── (Jika run sebelumnya belum selesai: Exit 0 dengan aman)
+     │  🔒 OS-Level Process Lock   │ ── (If a previous run is active: Exit 0 safely)
      └──────────────┬──────────────┘
                     │
                     ▼
      ┌─────────────────────────────┐
-     │  📡 AGENT 1: THE SCOUT      │ ── (10 Vektor Pencarian + Jeda Acak Microsecond 2.5s-5.5s)
+     │  📡 AGENT 1: THE SCOUT      │ ── (10 Search Vectors + Randomized Polite Jitter 2.5s-5.5s)
      └──────────────┬──────────────┘
                     │ (High-Signal Data Packet + Provenance Metadata)
                     ▼
      ┌─────────────────────────────┐
-     │  🧠 AGENT 2: THE ANALYST    │ ── (Gap Matrix + Seleksi Matriks Situasional: EREC / Price Parity / PESTEL / Pain Score)
+     │  🧠 AGENT 2: THE ANALYST    │ ── (Gap Matrix + Adaptive Situational Lens: EREC / Price Parity / PESTEL / Pain Score)
      └──────────────┬──────────────┘
-                    │ (Draft Laporan)
+                    │ (Draft Intelligence Report)
                     ▼
 ┌──────────────────────────────────────────────────┐
 │  ⚖️ AGENT 3: THE CRITIC (Quality Gate)           │
-│  • Cek akurasi & hitung skor audit (1-10)        │
-│  • SKOR < 7: Reject & Analyst revisi (Maks 2x) ──┤
-│  • SKOR >= 7: Lolos & susun ICE Action Plan      │
+│  • Inspects accuracy & computes audit score (1-10)│
+│  • SCORE < 7: Reject & Analyst revises (Max 2x) ─┤
+│  • SCORE >= 7: Approved → Compiles ICE Plan & Kit│
 └───────────────────┬──────────────────────────────┘
                     │
                     ▼
      ┌─────────────────────────────┐
-     │  💾 SQLite Audit Ledger     │ ── (Catat Run UUID, Skor, Token Usage, Latency)
-     │  📄 Markdown Report (.md)   │ ── (Simpan ke reports/)
-     │  🔔 Enterprise Webhook      │ ── (Notifikasi Discord / Slack Block Kit)
+     │  💾 SQLite Audit Ledger     │ ── (Persists Run UUID, Scores, Token Usage, Latency)
+     │  📄 Markdown Report (.md)   │ ── (Saved to reports/)
+     │  📢 Showoff Distribution Kit│ ── (Ready-to-publish X / LinkedIn Thread Sequences)
+     │  🔔 Enterprise Webhook      │ ── (Optional Discord / Slack Block Kit notifications)
      └─────────────────────────────┘
 ```
 
 ---
 
-## 🛠️ CLI Toolkit Lengkap
+## 🛠️ Complete CLI Toolkit
 
-Semua perintah dijalankan menggunakan **`uv`**:
+All commands are executed using **`uv`**:
 
-### 1. Diagnostik Kesehatan Sistem (`doctor`)
-Memeriksa integritas Python, koneksi SQLite, lock file, API key OpenRouter, dan latency search engine sebelum menjadwalkan cron:
+### 1. System Health Diagnostics (`doctor`)
+Verifies Python version, SQLite connection, concurrency lock status, OpenRouter API key, and search engine latency before scheduling cronjobs:
 ```bash
 uv run market-scout doctor
 ```
 
-### 2. Memantau Riwayat Eksekusi (`history`)
-Melihat daftar seluruh riset yang pernah berjalan, skor audit, dan konsumsi token:
+### 2. Historical Execution Ledger (`history`)
+Inspects previous research runs, audit quality scores, and cumulative token consumption:
 ```bash
 uv run market-scout history
 ```
 
-### 3. Menjalankan Riset Otonom (`run`)
+### 3. Run Autonomous Research Cycle (`run`)
 ```bash
-# Sesuai config.yaml
+# Uses settings from config.yaml
 uv run market-scout run
 
-# Override niche langsung dari terminal
-uv run market-scout run --niche "B2B SaaS HRIS untuk Perusahaan Manufaktur"
+# Override niche directly from CLI
+uv run market-scout run --niche "B2B SaaS HRIS for Manufacturing Enterprises"
 
-# Target platform showoff (X / Twitter, LinkedIn) untuk generate Viral Thread Kit
+# Target distribution platform (X / Twitter, LinkedIn) to generate viral distribution kits
 uv run market-scout run --niche "AI Code Review Tool" --platform x
 ```
 
-### 4. Bantuan Jadwal Otomatis (`cron-help`)
+### 4. Cronjob Setup Helper (`cron-help`)
 ```bash
 uv run market-scout cron-help
 ```
 
 ---
 
-## ⚙️ Konfigurasi Environment & Model ([`.env`](.env.example))
+## ⚙️ Environment & Model Configuration ([`.env`](.env.example))
 
-Kamu bisa memilih model LLM untuk setiap agen dan mengatur prioritas hoster OpenRouter langsung lewat file `.env` tanpa perlu mengubah kode:
+Customize models per agent and prioritize OpenRouter hosters directly via `.env` without modifying code:
 
 ```env
 # 1. API Key
 OPENROUTER_API_KEY=sk-or-v1-xxxxxxxxxxxxxxxxxxxx
 
-# 2. Bebas Pilih Model LLM per-Agent
+# 2. Per-Agent Model Allocation
 DEFAULT_LLM_MODEL=deepseek/deepseek-chat
-SCOUT_LLM_MODEL=deepseek/deepseek-chat             # Super hemat token & cepat
-ANALYST_LLM_MODEL=deepseek/deepseek-chat           # Penalaran tajam DeepSeek V3/V4
-CRITIC_LLM_MODEL=deepseek/deepseek-chat            # Evaluasi terstruktur & hemat
+SCOUT_LLM_MODEL=deepseek/deepseek-chat             # Token-efficient & fast
+ANALYST_LLM_MODEL=deepseek/deepseek-chat           # Sharp analytical reasoning
+CRITIC_LLM_MODEL=deepseek/deepseek-chat            # Rigorous audit & evaluation
 
-# 3. Prioritas Hoster di OpenRouter (Split by comma)
-# Tentukan hoster mana yang diprioritaskan untuk mengeksekusi model
+# 3. OpenRouter Hoster Priority (Comma-separated)
 OPENROUTER_PROVIDERS=Anthropic,Together,DeepInfra
 ```
 
 ---
 
-## ⚙️ Konfigurasi Market & Target ([`config.yaml`](config.yaml))
+## ⚙️ Market & Target Configuration ([`config.yaml`](config.yaml))
 
 ```yaml
 market:
   niche: "AI Marketing & Content Automation Tools"
-  target_audience: "Digital Marketer, Agency Owner, & Solo Creator"
-  competitors:
-    - "Copy.ai"
-    - "Jasper.ai"
-    - "Writesonic"
+  target_audience: "" # Optional (inferred dynamically by AI if omitted)
+  competitors: []     # Optional (discovered dynamically by AI if omitted)
+  keywords: []        # Optional (formulated dynamically by AI if omitted)
+  geography: "Global"
+  platform: "x"        # Distribution target: "x" (Twitter) | "linkedin" | "general"
 
 llm:
   provider: "openrouter"
@@ -134,7 +135,7 @@ llm:
 
 search:
   enabled: true
-  engine: "duckduckgo"
+  engine: "auto" # auto | tavily | duckduckgo | mock
   max_queries: 10
   max_results_per_query: 6
   min_delay_seconds: 2.5
@@ -143,10 +144,10 @@ search:
 
 ---
 
-## ⏰ Setup Cronjob Produksi
+## ⏰ Production Cronjob Setup
 
-Jalankan `crontab -e` dan pasang jadwal mingguan:
+Run `crontab -e` and register a recurring schedule:
 ```cron
-# Eksekusi setiap Senin jam 08:00 Pagi
-0 8 * * 1 cd /home/anton/Koding/ai/marketing/market-scout && ./market-scout/.bin/uv run market-scout run >> cron.log 2>&1
+# Execute every Monday at 08:00 AM
+0 8 * * 1 cd /path/to/market-scout && uv run market-scout run >> cron.log 2>&1
 ```

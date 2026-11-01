@@ -109,13 +109,13 @@ Return a JSON object with this exact schema:
 ## 📢 7. Showoff Distribution Kit (X / Tech Twitter Playbook)
 Translate the verified competitor vulnerabilities, the strategic wedge, and the ICE P1 action into an authoritative, high-conversion X (Twitter) distribution package:
 
-### 7.1 Viral Hook Options (Pilihan Hook Pembuka)
+### 7.1 Viral Hook Options (Opening Hook Variations)
 Provide 3 high-impact hook variations tailored for Tech Twitter:
 - **Hook 1 (The Teardown / Post-Mortem Hook)**: Shocking real-world failure / number teardown (e.g. leading with public competitor mistakes or cost waste).
 - **Hook 2 (The Uncomfortable Truth / Industry Anti-Consensus)**: Calling out the hidden friction, bloated features, or pricing opacity incumbents hide.
 - **Hook 3 (The Contrarian Builder Framework)**: High-conviction perspective on how the market is shifting.
 
-### 7.2 Complete Viral Thread Sequence (Draf Thread 5-6 Tweet Lengkap)
+### 7.2 Complete Viral Thread Sequence (Full 5-6 Tweet Thread Draft)
 Write out the entire ready-to-post thread tweet by tweet:
 - `[Tweet 1]`: The chosen hook + curiosity cliffhanger + thread emoji.
 - `[Tweet 2]`: Contextual setup & Failure Point 1 (sourced directly to verified data/signals).

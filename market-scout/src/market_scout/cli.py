@@ -226,33 +226,33 @@ def cmd_cron_help(args: argparse.Namespace) -> None:
     """Print cronjob setup recommendations and crontab lines."""
     current_dir = Path.cwd().resolve()
 
-    console.print("\n[bold cyan]=== ⏰ Cara Setup Cronjob Otomatis untuk Market Scout ===[/bold cyan]\n")
-    console.print("Jalankan perintah ini di terminal untuk mengedit crontab:")
+    console.print("\n[bold cyan]=== ⏰ Automated Cronjob Setup Guide for Market Scout ===[/bold cyan]\n")
+    console.print("Run this command in your terminal to edit crontab:")
     console.print("  [bold green]crontab -e[/bold green]\n")
 
-    table = Table(title="Pilihan Jadwal Cronjob Enterprise")
-    table.add_column("Frekuensi", style="yellow")
-    table.add_column("Sintaks Crontab", style="bold green")
-    table.add_column("Keterangan", style="white")
+    table = Table(title="Enterprise Cronjob Schedule Presets")
+    table.add_column("Frequency", style="yellow")
+    table.add_column("Crontab Syntax", style="bold green")
+    table.add_column("Description", style="white")
 
     table.add_row(
-        "Setiap Senin jam 08:00 Pagi (Rekomendasi)",
-        f"0 8 * * 1 cd {current_dir} && ./market-scout/.bin/uv run market-scout run >> cron.log 2>&1",
-        "Cocok untuk executive summary mingguan sebelum kickoff meeting."
+        "Every Monday at 08:00 AM (Recommended)",
+        f"0 8 * * 1 cd {current_dir} && uv run market-scout run >> cron.log 2>&1",
+        "Ideal for weekly executive summaries before Monday kickoff meetings."
     )
     table.add_row(
-        "Setiap Hari jam 07:00 Pagi",
-        f"0 7 * * * cd {current_dir} && ./market-scout/.bin/uv run market-scout run >> cron.log 2>&1",
-        "Cocok untuk niche pergerakan cepat (AI, Crypto, E-commerce)."
+        "Daily at 07:00 AM",
+        f"0 7 * * * cd {current_dir} && uv run market-scout run >> cron.log 2>&1",
+        "Best for fast-moving niches (AI, Crypto, E-commerce)."
     )
     table.add_row(
-        "Setiap 3 Hari sekali jam 09:00",
-        f"0 9 */3 * * cd {current_dir} && ./market-scout/.bin/uv run market-scout run >> cron.log 2>&1",
-        "Sangat hemat token namun tren kompetitor selalu terpantau."
+        "Every 3 Days at 09:00 AM",
+        f"0 9 */3 * * cd {current_dir} && uv run market-scout run >> cron.log 2>&1",
+        "Token-efficient while keeping competitive intelligence fresh."
     )
 
     console.print(table)
-    console.print(f"\n[italic]Setiap cronjob selesai, file laporan akan otomatis tersimpan di folder:[/italic]")
+    console.print(f"\n[italic]Upon cron completion, research reports are automatically saved to:[/italic]")
     console.print(f"[bold underline]{current_dir / 'reports'}[/bold underline]\n")
 
 
