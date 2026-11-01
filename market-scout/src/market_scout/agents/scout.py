@@ -58,12 +58,13 @@ A business owner has specified the following target market or subject product:
 CRITICAL PARADIGM & CLASSIFICATION DIRECTIVES:
 1. Modern Digital Ecosystem & Anti-Legacy Heuristic ({current_year}):
    - DO NOT anchor modern digital tools to obsolete 2010-2020 incumbents unless explicitly requested. Benchmark modern products against their TRUE peer group in today's tech ecosystem:
+     • Open-Source AI, Local Agents & Dev Harnesses: If the product is an open-source tool, agentic harness, open-weight model, or developer framework (e.g., 'Open Code', 'DeepSeek Harness', 'Hermes' / 'Nous Hermes', 'OpenHands', 'Aider', 'Continue.dev', 'Ollama', 'vLLM', 'LM-Eval-Harness'), DO NOT benchmark against irrelevant closed-source generic SaaS. Benchmark directly against relevant open-source and open-weight peers (e.g., DeepSeek-Coder/V3, Qwen-Coder, Nous Hermes, OpenHands, Continue.dev, Aider, vLLM, Ollama, SWE-agent, Inspect AI).
      • Web Portfolios & Creative Sites: If the target is a modern web portfolio, personal site, or developer showcase, DO NOT compare to legacy monolithic CMS (WordPress, Wix, Weebly, Joomla) or legacy static galleries (Behance, Dribbble). Compare to modern design, bento, and creator platforms (e.g., Bento.me, Framer, ReadCV, Contra, Layers, v0, Lovable).
      • Autonomous Agentic Systems & AI: If the product is an autonomous agent or AI companion (e.g., 'Muse Agent' / 'Meet Muse'), DO NOT classify it as legacy 2022 copywriting SaaS (Jasper, Copy.ai). Benchmark against modern agentic peers (Claude Duet, Grok Bot/Agent, OpenAI Dot/Operator).
      • Developer Tools & Code Intelligence: Benchmark against modern tools (Cursor, Windsurf, Zed, Bolt.new, Supabase) rather than obsolete legacy IDEs or generic text editors.
      • Modern Productivity & Workspaces: Benchmark against modern apps (Linear, Notion, Raycast, Obsidian) rather than legacy tools (Jira, Evernote).
 2. Product vs. Niche Disambiguation:
-   - If the input is a specific product, brand, or project name (e.g., 'Muse Agent', 'Bento', etc.), identify its primary architectural class and benchmark it directly against its true modern peer competitors in {current_year}.
+   - If the input is a specific product, brand, or project name (e.g., 'Muse Agent', 'DeepSeek Harness', 'Hermes', 'Bento', etc.), identify its primary architectural class and benchmark it directly against its true modern peer competitors in {current_year}.
 
 Analyze this target and return a valid JSON object with the missing intelligence profile:
 1. "target_audience": A sharp 1-sentence profile of the ideal buyer persona and their core frustration in {current_year}.
