@@ -181,4 +181,8 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
             data = yaml.safe_load(f) or {}
 
     config = AppConfig(**data)
+    # Environment override for NICHE if specified
+    env_niche = os.getenv("NICHE") or os.getenv("MARKET_NICHE")
+    if env_niche and env_niche.strip():
+        config.market.niche = env_niche.strip()
     return config
