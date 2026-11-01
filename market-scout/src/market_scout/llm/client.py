@@ -1,6 +1,7 @@
 """Universal configurable LLM Client supporting OpenRouter, OpenAI, Ollama, and Custom hosters."""
 
 import time
+import random
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 from openai import OpenAI, APIConnectionError, RateLimitError, APIStatusError
@@ -32,7 +33,7 @@ class UniversalLLMClient:
             base_url=self.base_url,
             api_key=effective_key,
             default_headers=default_headers,
-            timeout=60.0,  # 60s timeout to prevent cronjobs hanging indefinitely
+            timeout=90.0,  # 90s timeout to allow complex synthesis without early abort
             max_retries=2,  # SDK built-in automatic retries
         )
         self.total_prompt_tokens: int = 0
@@ -50,8 +51,12 @@ class UniversalLLMClient:
         temperature: float = 0.3,
         max_tokens: int = 4000,
     ) -> str:
-        """Generate response with retry and clean error propagation."""
+        """Generate response with polite pre-call jitter, retry, and clean error propagation."""
         target_model = model or self.config.default_model
+
+        # Polite pre-call jitter to avoid burst-firing / rate-limits against LLM hosters
+        pre_jitter = random.uniform(0.8, 1.8)
+        time.sleep(pre_jitter)
 
         messages = [
             {"role": "system", "content": system_prompt},
@@ -67,7 +72,7 @@ class UniversalLLMClient:
                 "allow_fallbacks": True,
             }
 
-        retries = 2
+        retries = 3
         for attempt in range(retries + 1):
             try:
                 call_kwargs = {
@@ -80,17 +85,34 @@ class UniversalLLMClient:
                     call_kwargs["extra_body"] = extra_body
 
                 response = self.client.chat.completions.create(**call_kwargs)
-                content = response.choices[0].message.content or ""
+                msg = response.choices[0].message
+                content = msg.content or ""
+
+                # Handle reasoning models where output might reside in reasoning field
+                if not content.strip():
+                    reasoning = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
+                    if reasoning and isinstance(reasoning, str) and reasoning.strip():
+                        content = reasoning.strip()
+
                 if hasattr(response, "usage") and response.usage:
                     self.total_prompt_tokens += getattr(response.usage, "prompt_tokens", 0)
                     self.total_completion_tokens += getattr(response.usage, "completion_tokens", 0)
+
                 if not content.strip():
-                    raise RuntimeError("LLM returned an empty response.")
+                    raise ValueError("LLM provider returned an empty response.")
+
                 return content
-            except (RateLimitError, APIConnectionError, APIStatusError) as e:
+            except (RateLimitError, APIConnectionError, APIStatusError, ValueError) as e:
                 if attempt < retries:
-                    backoff = 2 ** (attempt + 1)
-                    logger.warning(f"LLM API error ({e}). Retrying in {backoff}s (attempt {attempt + 1}/{retries})...")
+                    # Exponential backoff with randomized jitter
+                    jitter = random.uniform(1.5, 3.5)
+                    backoff = (2 ** attempt) + jitter
+                    logger.warning(
+                        f"LLM call issue ({e}). Retrying in {backoff:.2f}s with jitter (attempt {attempt + 1}/{retries})..."
+                    )
+                    # On retry, drop pinned provider restrictions to let OpenRouter auto-route freely
+                    if extra_body:
+                        extra_body = {}
                     time.sleep(backoff)
                 else:
                     raise RuntimeError(

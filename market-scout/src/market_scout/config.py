@@ -8,7 +8,10 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
 # Load environment variables from .env file if present
-load_dotenv()
+for dotenv_candidate in [Path(".env"), Path("market-scout/.env"), Path(__file__).resolve().parent.parent.parent / ".env"]:
+    if dotenv_candidate.is_file():
+        load_dotenv(dotenv_candidate)
+        break
 
 
 class MarketConfig(BaseModel):
