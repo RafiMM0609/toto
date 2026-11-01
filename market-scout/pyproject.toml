@@ -1,0 +1,24 @@
+[project]
+name = "market-scout"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Rafi Mahrus", email = "rafi.mahrus@sigma.co.id" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "duckduckgo-search>=8.1.1",
+    "httpx>=0.28.1",
+    "openai>=3.42.0",
+    "pydantic>=2.14.2",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.3",
+    "rich>=15.0.0",
+]
+
+[project.scripts]
+market-scout = "market_scout:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"

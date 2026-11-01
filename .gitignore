@@ -1,0 +1,29 @@
+# Virtual environments
+.venv/
+**/.venv/
+
+# Secrets & Environment variables
+.env
+**/.env
+*.env
+
+# Python Cache & Bytecode
+__pycache__/
+**/__pycache__/
+*.py[oc]
+*.egg-info
+dist/
+build/
+
+# Concurrency & Process Lock
+.market_scout.lock
+**/.market_scout.lock
+*.lock
+!uv.lock
+
+# SQLite Database & Telemetry Ledger
+*.db
+**/market_scout_ledger.db
+*.log
+**/reports/*.log
+reports/CRASH_*.log
