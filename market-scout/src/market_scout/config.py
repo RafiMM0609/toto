@@ -251,15 +251,17 @@ class ACPConfig(BaseModel):
                 return str(candidate).strip()
         return None
 
-    def get_effective_command(self) -> str:
-        """Resolve ACP binary command."""
+    def get_command_override(self) -> Optional[str]:
         if self.get_effective_provider() == self.get_configured_provider():
             command = (os.getenv("ACP_COMMAND") or "").strip()
             if command:
                 return command
         if self.get_effective_provider() == self.provider and self.command:
-            return self.command.strip()
-        return ACP_PROVIDERS[self.get_effective_provider()][1]
+            return self.command.strip() or None
+        return None
+
+    def get_effective_command(self) -> str:
+        return self.get_command_override() or ACP_PROVIDERS[self.get_effective_provider()][1]
 
     def get_effective_effort(self) -> Optional[str]:
         """Resolve optional ACP reasoning effort level."""

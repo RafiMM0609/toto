@@ -1,10 +1,13 @@
 """Process concurrency guard using OS-level file locking."""
 
 import os
-import sys
-import fcntl
 from pathlib import Path
 from typing import Optional
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 
 class ProcessLock:
@@ -22,33 +25,33 @@ class ProcessLock:
         Returns:
             True if lock acquired, False if another instance is currently executing.
         """
+        if self._fd is not None:
+            return False
+        fd = None
         try:
             self.lock_file_path.parent.mkdir(parents=True, exist_ok=True)
-            self._fd = os.open(str(self.lock_file_path), os.O_CREAT | os.O_RDWR, 0o644)
-            # Try to acquire an exclusive non-blocking lock
-            fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            # Write current PID into lock file
-            os.ftruncate(self._fd, 0)
-            os.write(self._fd, f"{os.getpid()}\n".encode("utf-8"))
+            fd = os.open(self.lock_file_path, os.O_CREAT | os.O_RDWR, 0o644)
+            if os.name == "nt":
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self._fd = fd
             return True
-        except (BlockingIOError, OSError):
+        except OSError:
+            if fd is not None:
+                os.close(fd)
             return False
 
     def release(self) -> None:
         """Release lock and clean up file descriptor."""
         if self._fd is not None:
+            fd, self._fd = self._fd, None
             try:
-                fcntl.flock(self._fd, fcntl.LOCK_UN)
-                os.close(self._fd)
-            except OSError:
-                pass
+                if os.name == "nt":
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
             finally:
-                self._fd = None
-                if self.lock_file_path.is_file():
-                    try:
-                        self.lock_file_path.unlink()
-                    except OSError:
-                        pass
+                # Keep the same file for waiting processes.
+                os.close(fd)
 
     def __enter__(self):
         if not self.acquire():

@@ -164,17 +164,17 @@ class TerminalDashboard:
     def _stage_engine_summary(self) -> str:
         acp = self.config.acp
         scout_src = (
-            f"{acp.get_provider_label()} ACP ({acp.get_model_for_role('scout') or 'default'})"
+            f"{acp.get_provider_label()} ({acp.get_model_for_role('scout') or 'default'})"
             if acp.uses_acp_for("scout")
             else f"SearchTool ({self.config.search.get_effective_engine()})"
         )
         analyst_src = (
-            f"{acp.get_provider_label()} ACP ({acp.get_model_for_role('analyst') or 'default'})"
+            f"{acp.get_provider_label()} ({acp.get_model_for_role('analyst') or 'default'})"
             if acp.uses_acp_for("analyst")
             else self.config.llm.get_model_for_agent("analyst")
         )
         critic_src = (
-            f"{acp.get_provider_label()} ACP ({acp.get_model_for_role('critic') or 'default'})"
+            f"{acp.get_provider_label()} ({acp.get_model_for_role('critic') or 'default'})"
             if acp.uses_acp_for("critic")
             else self.config.llm.get_model_for_agent("critic")
         )
@@ -360,12 +360,13 @@ def render_doctor_view(console: Console, report: Dict[str, Any]) -> None:
     """Render upgraded system diagnostics table including OpenCode ACP capabilities."""
     acp_probe = report.get("acp_probe") or {}
     mode = str(report.get("workflow_mode", "hybrid")).upper()
-    acp_summary = (
-        f"[green]ONLINE[/green] ({acp_probe.get('agent_name', 'OpenCode')} v{acp_probe.get('agent_version', '?')}, "
-        f"{len(acp_probe.get('available_models') or [])} models, Exa={'ON' if acp_probe.get('exa_enabled') else 'OFF'})"
-        if acp_probe.get("available")
-        else f"[red]OFFLINE[/red] ({acp_probe.get('error', 'not found')})"
-    )
+    if acp_probe.get("available"):
+        detail = f"{acp_probe.get('agent_name', 'ACP')} v{acp_probe.get('agent_version', '?')}"
+        if acp_probe.get("transport") != "cli":
+            detail += f", {len(acp_probe.get('available_models') or [])} models"
+        acp_summary = f"[green]ONLINE[/green] ({detail})"
+    else:
+        acp_summary = f"[red]OFFLINE[/red] ({acp_probe.get('error', 'not found')})"
 
     console.print(Panel(
         f"[bold cyan]Market Scout System Diagnostic & Health Check[/bold cyan]\n"

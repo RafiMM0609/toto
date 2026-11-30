@@ -6,15 +6,17 @@ import collections
 import json
 import os
 import queue
-import shutil
+import re
 import subprocess
 import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable, Deque, Dict, List, Optional
 
 from ..config import ACPConfig
+from .discovery import executable_directories, resolve_executable
 
 
 class ACPError(RuntimeError):
@@ -61,6 +63,13 @@ class ACPResult:
     model: str = ""
     duration_seconds: float = 0.0
     available_models: List[Dict[str, str]] = field(default_factory=list)
+    transport: str = "acp"
+
+
+@dataclass(frozen=True)
+class ScoutExecutable:
+    path: str
+    transport: str
 
 
 class OpenCodeACPClient:
@@ -90,17 +99,26 @@ class OpenCodeACPClient:
 
     def __init__(self, acp_cfg: ACPConfig):
         self.acp_cfg = acp_cfg
+        self._directories = executable_directories()
 
-    def _resolve_command(self) -> Optional[str]:
-        cmd = self.acp_cfg.get_effective_command()
-        if os.path.isabs(cmd) or os.sep in cmd:
-            path = os.path.abspath(cmd)
-            return path if os.path.isfile(path) and os.access(path, os.X_OK) else None
-        return shutil.which(cmd)
+    def discover(self) -> ScoutExecutable | None:
+        command = self.acp_cfg.get_effective_command()
+        path = resolve_executable(command, self._directories)
+        if self.acp_cfg.get_effective_provider() != "codex":
+            return ScoutExecutable(path, "acp") if path else None
+        if path:
+            is_native = Path(command).stem.lower() == "codex" and not self.acp_cfg.get_effective_args()
+            return ScoutExecutable(path, "cli" if is_native else "acp")
+        if self.acp_cfg.get_command_override():
+            return None
+        codex = resolve_executable("codex", self._directories)
+        return ScoutExecutable(codex, "cli") if codex else None
 
-    def _build_env(self, allow_web_tools: bool) -> Dict[str, str]:
+    def _build_env(self, allow_web_tools: bool, executable: ScoutExecutable) -> Dict[str, str]:
         """Construct sanitized subprocess environment with strict permission overrides."""
         env = os.environ.copy()
+        directories = dict.fromkeys([*self._directories, Path(executable.path).parent])
+        env["PATH"] = os.pathsep.join(map(str, directories))
         for key in ("OPENROUTER_API_KEY", "TAVILY_API_KEY"):
             env.pop(key, None)
         provider = self.acp_cfg.get_effective_provider()
@@ -141,19 +159,12 @@ class OpenCodeACPClient:
         env["OPENCODE_CONFIG_CONTENT"] = json.dumps({"permission": permissions})
         return env
 
-    def _spawn_process(self, workdir: str, allow_web_tools: bool) -> tuple[subprocess.Popen[str], queue.Queue[tuple[str, Any]], Deque[str]]:
-        cmd_path = self._resolve_command()
-        if not cmd_path:
-            raise ACPError(f"ACP command '{self.acp_cfg.get_effective_command()}' not found in PATH.")
-
-        args = self.acp_cfg.get_effective_args()
-        cmd_list = [cmd_path, *args]
-        if self.acp_cfg.get_effective_provider() == "opencode" and "--cwd" not in args:
-            cmd_list.extend(["--cwd", workdir])
-
+    def _spawn_process(
+        self, executable: ScoutExecutable, args: list[str], workdir: str, allow_web_tools: bool,
+    ) -> tuple[subprocess.Popen[str], queue.Queue[tuple[str, Any]], Deque[str]]:
         try:
             proc = subprocess.Popen(
-                cmd_list,
+                [executable.path, *args],
                 cwd=workdir,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -162,10 +173,10 @@ class OpenCodeACPClient:
                 encoding="utf-8",
                 errors="replace",
                 bufsize=1,
-                env=self._build_env(allow_web_tools=allow_web_tools),
+                env=self._build_env(allow_web_tools, executable),
             )
         except OSError as exc:
-            raise ACPError(f"Could not start ACP command: {exc}") from exc
+            raise ACPError(f"Could not start Scout command: {exc}") from exc
 
         msg_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         stderr_lines: Deque[str] = collections.deque(maxlen=50)
@@ -193,6 +204,18 @@ class OpenCodeACPClient:
         threading.Thread(target=_read_stdout, daemon=True).start()
         threading.Thread(target=_read_stderr, daemon=True).start()
         return proc, msg_queue, stderr_lines
+
+    def _acp_args(self, workdir: str) -> list[str]:
+        args = self.acp_cfg.get_effective_args()
+        if os.name != "nt" and self.acp_cfg.get_effective_provider() == "opencode" and "--cwd" not in args:
+            args.extend(["--cwd", workdir])
+        return args
+
+    def _missing_command(self) -> str:
+        command = self.acp_cfg.get_effective_command()
+        if self.acp_cfg.get_effective_provider() == "codex" and not self.acp_cfg.get_command_override():
+            command = "codex or codex-acp"
+        return f"'{command}' was not found in PATH or common install locations."
 
     @staticmethod
     def _send_json(proc: subprocess.Popen[str], payload: Dict[str, Any]) -> None:
@@ -519,20 +542,32 @@ class OpenCodeACPClient:
 
     def probe(self, timeout_seconds: float = 15.0) -> Dict[str, Any]:
         """Run non-billable initialize + session/new handshake to inspect ACP readiness and models."""
-        cmd_path = self._resolve_command()
-        if not cmd_path:
+        executable = self.discover()
+        if not executable:
             return {
                 "available": False,
                 "installed": False,
                 "command": self.acp_cfg.get_effective_command(),
-                "error": f"Command '{self.acp_cfg.get_effective_command()}' not found in PATH",
+                "error": self._missing_command(),
                 "available_models": [],
             }
+        cmd_path = executable.path
+        if executable.transport == "cli":
+            info = {"installed": True, "command": cmd_path, "transport": "cli", "available_models": []}
+            try:
+                completed = subprocess.run(
+                    [cmd_path, "--version"], capture_output=True, text=True, check=True,
+                    env=self._build_env(False, executable), timeout=timeout_seconds,
+                )
+                version = completed.stdout.strip().removeprefix("codex-cli ")
+                return {**info, "available": True, "agent_name": "Codex CLI", "agent_version": version, "error": ""}
+            except (OSError, subprocess.SubprocessError) as exc:
+                return {**info, "available": False, "error": str(exc)}
 
         proc: Optional[subprocess.Popen[str]] = None
         try:
             with tempfile.TemporaryDirectory(prefix="market_scout_acp_probe_") as tmpdir:
-                proc, msg_queue, stderr_lines = self._spawn_process(tmpdir, allow_web_tools=False)
+                proc, msg_queue, stderr_lines = self._spawn_process(executable, self._acp_args(tmpdir), tmpdir, False)
                 deadline = time.monotonic() + timeout_seconds
                 tool_calls_map: Dict[str, ACPToolCall] = {}
                 approved = [0]
@@ -575,6 +610,7 @@ class OpenCodeACPClient:
                 return {
                     "available": True,
                     "installed": True,
+                    "transport": "acp",
                     "command": cmd_path,
                     "agent_name": agent_info.get("name", self.acp_cfg.get_provider_label()),
                     "agent_version": agent_info.get("version", "unknown"),
@@ -590,12 +626,106 @@ class OpenCodeACPClient:
             return {
                 "available": False,
                 "installed": True,
+                "transport": "acp",
                 "command": cmd_path,
                 "error": str(exc),
                 "available_models": [],
             }
         finally:
             self._cleanup_process(proc)
+
+    def _run_codex_cli(
+        self, executable: ScoutExecutable, prompt: str, allow_web_tools: bool,
+        model: Optional[str], effort: Optional[str], timeout: float,
+        notify: Optional[Callable[[Dict[str, Any]], None]],
+    ) -> ACPResult:
+        """Use the installed Codex CLI when a separate ACP adapter is unavailable."""
+        start = time.monotonic()
+        args = [
+            "-a", "never", "-s", "read-only", "--disable", "shell_tool",
+            "-c", "web_search=live" if allow_web_tools else "web_search=disabled",
+        ]
+        if model:
+            if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}", model):
+                raise ACPError("Invalid Codex model ID.")
+            args.extend(["-m", model])
+        if effort:
+            if effort not in {"minimal", "low", "medium", "high", "xhigh", "max"}:
+                raise ACPError("Invalid Codex reasoning effort.")
+            args.extend(["-c", f"model_reasoning_effort={effort}"])
+        args.extend(["exec", "--json", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-"])
+
+        with tempfile.TemporaryDirectory(prefix="market_scout_codex_") as tmpdir:
+            proc, events, stderr = self._spawn_process(executable, args, tmpdir, allow_web_tools)
+
+            def send_prompt() -> None:
+                try:
+                    assert proc.stdin is not None
+                    with proc.stdin:
+                        proc.stdin.write(prompt)
+                except (OSError, ValueError):
+                    pass
+
+            threading.Thread(target=send_prompt, daemon=True).start()
+            result = ACPResult(text="", model=model or "", transport="cli")
+            calls: Dict[str, ACPToolCall] = {}
+            error = ""
+            completed = False
+            try:
+                while True:
+                    try:
+                        category, line = events.get(timeout=max(0.01, start + timeout - time.monotonic()))
+                    except queue.Empty:
+                        raise ACPError("Codex CLI prompt timed out.") from None
+                    if time.monotonic() > start + timeout:
+                        raise ACPError("Codex CLI prompt timed out.")
+                    if category == "eof":
+                        break
+                    if category == "reader_error":
+                        raise ACPError(f"Codex CLI output could not be read: {line}")
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    kind = event.get("type")
+                    item = event.get("item") or {}
+                    if kind == "thread.started":
+                        result.session_id = event.get("thread_id") or ""
+                    elif kind == "turn.completed":
+                        result.usage = event.get("usage") or {}
+                        completed = True
+                    elif kind in {"turn.failed", "error"}:
+                        details = event.get("error")
+                        message = details.get("message") if isinstance(details, dict) else details
+                        error = str(message or event.get("message") or "turn failed")
+                    elif kind == "item.completed" and item.get("type") == "agent_message":
+                        result.text = item.get("text") or result.text
+                    elif kind in {"item.started", "item.updated", "item.completed"} and item.get("type") == "web_search":
+                        if not allow_web_tools:
+                            raise ACPError("Codex attempted web search in a tool-free session.")
+                        action = item.get("action") or {}
+                        query = item.get("query") or action.get("url") or ""
+                        tool_kind = "fetch" if action.get("type") in {"open_page", "find_in_page"} else "search"
+                        record = ACPToolCall(
+                            tool_call_id=str(item["id"]), title=f"Web {tool_kind}" + (f": {query}" if query else ""),
+                            kind=tool_kind, status="completed" if kind == "item.completed" else "in_progress",
+                            raw_input=action,
+                        )
+                        calls[record.tool_call_id] = record
+                        if len(calls) > max(1, self.acp_cfg.max_tool_calls):
+                            raise ACPError(f"Codex web tool limit exceeded ({self.acp_cfg.max_tool_calls}).")
+                        if notify:
+                            notify({"type": "tool_call", "message": f"{record.title} ({record.status})", "data": record.to_dict()})
+                if not completed or not result.text.strip():
+                    raise ACPError(f"Codex CLI did not finish: {(error or next(iter(reversed(stderr)), 'empty response'))[:300]}")
+                result.tool_calls = list(calls.values())
+                result.duration_seconds = round(time.monotonic() - start, 2)
+                return result
+            finally:
+                # Stop a child that may be blocking the stdin writer before closing its pipes.
+                if proc.poll() is None:
+                    proc.terminate()
+                self._cleanup_process(proc)
 
     def run_prompt(
         self,
@@ -610,11 +740,19 @@ class OpenCodeACPClient:
         t0 = time.monotonic()
         timeout = float(timeout_seconds or self.acp_cfg.timeout_seconds or 240.0)
         deadline = t0 + timeout
+        executable = self.discover()
+        if not executable:
+            raise ACPError(self._missing_command())
+        if executable.transport == "cli":
+            return self._run_codex_cli(
+                executable, prompt, allow_web_tools, model,
+                effort or self.acp_cfg.get_effective_effort(), timeout, event_callback,
+            )
         proc: Optional[subprocess.Popen[str]] = None
 
         try:
             with tempfile.TemporaryDirectory(prefix="market_scout_acp_") as tmpdir:
-                proc, msg_queue, stderr_lines = self._spawn_process(tmpdir, allow_web_tools=allow_web_tools)
+                proc, msg_queue, stderr_lines = self._spawn_process(executable, self._acp_args(tmpdir), tmpdir, allow_web_tools)
                 tool_calls_map: Dict[str, ACPToolCall] = {}
                 approved = [0]
                 text_chunks: List[str] = []

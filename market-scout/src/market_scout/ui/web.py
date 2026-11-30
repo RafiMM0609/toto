@@ -19,10 +19,10 @@ from urllib.parse import parse_qs, unquote, urlparse
 from rich.console import Console
 from rich.panel import Panel
 
-from ..config import ACP_PROVIDERS, AppConfig, load_config
+from ..config import AppConfig, load_config
 from ..db.ledger import ResearchLedger
 from ..pipeline import MarketScoutPipeline
-from .diagnostics import run_diagnostics
+from .diagnostics import detect_scout_providers, run_diagnostics
 
 console = Console()
 
@@ -212,7 +212,7 @@ def _sanitize_config(cfg: AppConfig) -> Dict[str, Any]:
             "enabled": cfg.acp.enabled,
             "workflow_mode": cfg.acp.get_effective_workflow_mode(),
             "provider": cfg.acp.get_effective_provider(),
-            "providers": [{"id": provider, "label": preset[0]} for provider, preset in ACP_PROVIDERS.items()],
+            "providers": detect_scout_providers(cfg.acp),
             "command": cfg.acp.get_effective_command(),
             "model": cfg.acp.model or "",
             "scout_model": cfg.acp.get_model_for_role("scout") or "",

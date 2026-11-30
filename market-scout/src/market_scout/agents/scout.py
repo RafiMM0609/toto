@@ -226,13 +226,13 @@ Return ONLY a valid JSON object:
         provider_label = self.acp_cfg.get_provider_label()
         if progress_callback:
             progress_callback(
-                f"🛰️ {provider_label} ACP Scout starting adaptive research across {len(comps)} competitors (budget: {max_calls} calls)..."
+                f"🛰️ {provider_label} Scout starting adaptive research across {len(comps)} competitors (budget: {max_calls} calls)..."
             )
         if event_callback:
             event_callback({
                 "type": "log",
                 "stage": "scout",
-                "message": f"{provider_label} ACP Scout targeting {comps_csv}",
+                "message": f"{provider_label} Scout targeting {comps_csv}",
             })
 
         acp_prompt = f"""ROLE LOCK: You are 'The Scout', an elite autonomous Market Intelligence Researcher — NOT a coding agent.
@@ -296,8 +296,9 @@ Include the real tool name. The Validator will independently retrieve these sour
         if not is_live_data:
             raise ACPError(f"{provider_label} returned no completed web calls.")
 
+        engine_label = f"{provider_label} {res.transport.upper()}"
         search_meta: Dict[str, Any] = {
-            "engine_used": f"{provider}-acp",
+            "engine_used": f"{provider}-{res.transport}",
             "competitors": comps,
             "total_queries_attempted": total_calls,
             "successful_queries": successful_calls,
@@ -314,8 +315,8 @@ Include the real tool name. The Validator will independently retrieve these sour
         }
 
         data_provenance_header = (
-            f"DATA INTEGRITY STATUS ({provider_label} ACP Live Web Research):\n"
-            f"- Engine: {provider_label} ACP (Model: {res.model or 'default'})\n"
+            f"DATA INTEGRITY STATUS ({engine_label} Live Web Research):\n"
+            f"- Engine: {engine_label} (Model: {res.model or 'default'})\n"
             f"- Total Tool Calls: {total_calls} (websearch: {websearch_calls}, webfetch: {webfetch_calls})\n"
             f"- Successful Live Calls: {successful_calls}\n"
             f"- Failed/Blocked Calls: {failed_calls}\n"
@@ -463,7 +464,7 @@ Rule: Be brutal, precise, and completely objective.
                 if not self.acp_cfg.fallback_to_search_tool:
                     raise
                 provider = self.acp_cfg.get_effective_provider()
-                warn_msg = f"{self.acp_cfg.get_provider_label()} ACP Scout failed ({exc}); falling back to SearchTool ({self.search_tool.engine})."
+                warn_msg = f"{self.acp_cfg.get_provider_label()} Scout failed ({exc}); falling back to SearchTool ({self.search_tool.engine})."
                 if progress_callback:
                     progress_callback(f"⚠️ {warn_msg}")
                 if event_callback:

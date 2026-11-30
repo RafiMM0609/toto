@@ -993,8 +993,8 @@
         const tr = document.createElement("tr");
         const fileName = r.report_path ? r.report_path.split(/[\\/]/).pop() : "";
         const dur = r.duration_seconds > 0 ? r.duration_seconds.toFixed(1) + "s" : "-";
-        const intended = r.scout_provider ? r.scout_provider + "-acp" : "";
-        const engine = r.search_engine && intended && r.search_engine !== intended
+        const intended = r.scout_provider || "";
+        const engine = r.search_engine && intended && !r.search_engine.startsWith(intended + "-")
           ? intended + " → " + r.search_engine : r.search_engine || intended || "-";
         tr.innerHTML = `
           <td>${esc(r.id)}</td>
@@ -1018,6 +1018,15 @@
       });
     }
     document.getElementById("refresh-ledger").onclick = loadLedger;
+
+    function showProviders(providers, selected) {
+      if (!providers || !providers.length) return;
+      providerSelect.replaceChildren(...providers.map(provider => {
+        const status = provider.installed ? (provider.transport === "cli" ? "CLI detected" : "detected") : "missing";
+        return new Option(`${provider.label} · ${status}`, provider.id);
+      }));
+      providerSelect.value = selected;
+    }
 
     async function loadDoctor(checkSearch = false) {
       const request = ++state.doctorRequest;
@@ -1054,8 +1063,9 @@
       if (request !== state.doctorRequest) return;
 
       const acp = data.acp_probe || {};
+      showProviders(data.providers, provider);
       summary.textContent =
-        `Workflow: ${(data.workflow_mode || "hybrid").toUpperCase()} · ${acp.provider_label || "ACP"} · ${acp.available ? "Session ready" : "Unavailable"}`;
+        `Workflow: ${(data.workflow_mode || "hybrid").toUpperCase()} · ${acp.provider_label || "ACP"} · ${acp.available ? "Ready to launch" : "Unavailable"}`;
 
       const models = document.getElementById("scout-models");
       models.replaceChildren(...(acp.available_models || []).map(model => {
@@ -1099,10 +1109,7 @@
       document.getElementById("f-platform").value = cfg.market.platform || "x";
       state.defaultProvider = cfg.acp.provider;
       state.defaultModel = cfg.acp.scout_model || "";
-      cfg.acp.providers.forEach(provider => {
-        providerSelect.add(new Option(provider.label, provider.id));
-      });
-      providerSelect.value = state.defaultProvider;
+      showProviders(cfg.acp.providers, state.defaultProvider);
       modelInput.value = state.defaultModel;
       selectMode(cfg.acp.workflow_mode || "hybrid");
       refreshRunStatus();

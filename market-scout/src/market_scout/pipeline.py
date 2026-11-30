@@ -137,7 +137,7 @@ class MarketScoutPipeline:
         try:
             # Step 1: Scout Deep Intelligence Gathering (OpenCode ACP or SearchTool)
             scout_engine_label = (
-                f"{self.config.acp.get_provider_label()} ACP"
+                self.config.acp.get_provider_label()
                 if self.config.acp.uses_acp_for("scout")
                 else f"SearchTool ({self.config.search.get_effective_engine()})"
             )

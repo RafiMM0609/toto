@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import shutil
 import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List
 
 from ..acp.client import OpenCodeACPClient
-from ..config import AppConfig
+from ..config import ACP_PROVIDERS, ACPConfig, AppConfig
 from ..db.ledger import ResearchLedger
 from ..tools.search import SearchTool
 from ..utils.lock import ProcessLock
@@ -18,8 +17,23 @@ from ..utils.lock import ProcessLock
 PROVIDER_SETUP = {
     "opencode": ("https://opencode.ai/docs/", "opencode auth login"),
     "agy": ("https://antigravity.google/", "agy acp --login"),
-    "codex": ("npm install -g @agentclientprotocol/codex-acp", "codex login"),
+    "codex": ("https://github.com/openai/codex", "codex login"),
 }
+
+
+def detect_scout_providers(config: ACPConfig) -> list[dict[str, Any]]:
+    providers = []
+    for provider, preset in ACP_PROVIDERS.items():
+        selected = config.model_copy(deep=True)
+        selected.select_for_run(provider=provider)
+        executable = OpenCodeACPClient(selected).discover()
+        providers.append({
+            "id": provider,
+            "label": preset[0],
+            "installed": executable is not None,
+            "transport": executable.transport if executable else None,
+        })
+    return providers
 
 
 def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[str, Any]:
@@ -76,13 +90,20 @@ def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[st
         "level": "pass" if lock_ok else "fail",
     })
 
-    # 4. OpenCode ACP probe
+    providers = detect_scout_providers(config.acp)
+    checks.append({
+        "id": "scout_providers",
+        "name": "Scout CLI Detection",
+        "detail": " · ".join(f"{p['label']} {'detected' if p['installed'] else 'missing'}" for p in providers),
+        "passed": True,
+        "level": "info",
+    })
+
+    # 4. Probe the selected provider.
     acp_client = OpenCodeACPClient(config.acp)
     provider = config.acp.get_effective_provider()
     provider_label = config.acp.get_provider_label()
     install, login = PROVIDER_SETUP[provider]
-    if provider == "codex" and not shutil.which("codex"):
-        login = "npx -y @openai/codex login"
     acp_probe = acp_client.probe(timeout_seconds=15.0)
     acp_probe.update(provider=provider, provider_label=provider_label)
     acp_needed = workflow_mode in {"hybrid", "all_acp"}
@@ -90,10 +111,9 @@ def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[st
     if acp_probe.get("available"):
         models_count = len(acp_probe.get("available_models") or [])
         default_model = acp_probe.get("default_model") or "auto"
-        acp_detail = (
-            f"{acp_probe.get('agent_name', 'OpenCode')} v{acp_probe.get('agent_version', '?')} | "
-            f"Default: {default_model} ({models_count} models)"
-        )
+        acp_detail = f"{acp_probe.get('agent_name', provider_label)} v{acp_probe.get('agent_version', '?')}"
+        if acp_probe.get("transport") == "acp":
+            acp_detail += f" | Default: {default_model} ({models_count} models)"
         acp_passed = True
         acp_level = "pass"
     else:
@@ -106,7 +126,7 @@ def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[st
 
     checks.append({
         "id": "acp",
-        "name": f"{provider_label} ACP ({workflow_mode})",
+        "name": f"{provider_label} {'CLI' if acp_probe.get('transport') == 'cli' else 'ACP'} ({workflow_mode})",
         "detail": acp_detail,
         "passed": acp_passed,
         "level": acp_level,
@@ -136,7 +156,7 @@ def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[st
             live_ok = not acp_needed or can_fallback
             live_level = "warn" if live_ok else "fail"
     elif check_search:
-        live_detail = "Start an ACP session successfully before testing authentication and search."
+        live_detail = "The selected provider must start before testing authentication and search."
 
     acp_probe["search_status"] = live_level
     checks.append({
@@ -242,5 +262,6 @@ def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[st
         "workflow_mode": workflow_mode,
         "checks": checks,
         "acp_probe": acp_probe,
+        "providers": providers,
         "recommendations": recommendations,
     }

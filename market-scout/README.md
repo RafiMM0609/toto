@@ -4,20 +4,19 @@ Market Scout researches markets and competitors, turns the findings into strateg
 
 ## Setup
 
-Install Python 3.12 or newer and uv, then run the following from the `market-scout` directory. Copy the example only when you are setting up a new `.env`.
+Install Python 3.12 or newer, uv, and the Scout CLIs you want to use. Run `uv sync` from the `market-scout` directory and copy `.env.example` to `.env` for a fresh setup.
 
-```sh
-uv sync
-cp .env.example .env
-```
+Market Scout detects installed CLIs in `PATH` and common install folders on Linux and Windows, including Linux VPS hosts with a limited `PATH`. When the dashboard runs on a VPS, it detects the executables and uses the logins of the account running Market Scout on that server. If you installed a CLI in a custom location, add its folder to `PATH` or set `ACP_COMMAND` for the configured provider.
 
 Set `OPENROUTER_API_KEY` in `.env` for the default hybrid workflow. Choose and authenticate one Scout provider.
 
 | Scout provider | Install | Authenticate |
 | --- | --- | --- |
 | OpenCode | [OpenCode CLI](https://opencode.ai/docs/) | `opencode auth login` |
-| Antigravity (AGY) | [Antigravity CLI](https://antigravity.google/), with `agy` on PATH | `agy acp --login` |
-| Codex | `npm install -g @agentclientprotocol/codex-acp` | Use an existing Codex session or run `codex login`. If the Codex CLI is missing, run `npx -y @openai/codex login`. [Adapter authentication](https://github.com/agentclientprotocol/codex-acp#authentication) |
+| Antigravity (AGY) | [Antigravity CLI](https://antigravity.google/), command `agy` | `agy acp --login` |
+| Codex | [Codex CLI](https://github.com/openai/codex), command `codex` | `codex login` or an existing Codex session |
+
+Codex runs through `codex-acp` when the adapter is installed. Otherwise Market Scout uses the existing `codex` CLI directly. OpenCode and Antigravity use their built-in ACP commands.
 
 ```sh
 uv run market-scout doctor --scout-provider agy --check-search
@@ -25,7 +24,7 @@ uv run market-scout run --mode hybrid --scout-provider agy --niche "AI Coding Ag
 uv run market-scout ui
 ```
 
-Replace `agy` with `opencode` or `codex` to change provider per run. Use `ACP_PROVIDER` in `.env` or `acp.provider` in `config.yaml` to set the default. OpenCode is the default. The dashboard lets you choose a Scout provider and optionally a model in **Live Mission**. **System Doctor** checks the selected provider. **Test Live Search** sends a model request and may use your provider quota.
+Replace `agy` with `opencode` or `codex` to change provider per run. Use `ACP_PROVIDER` in `.env` or `acp.provider` in `config.yaml` to set the default. OpenCode is the default. **Live Mission** shows which providers were detected and lets you choose a provider and model. **System Doctor** lists installations and probes the selected provider. **Test Live Search** sends a model request and may use your provider quota.
 
 ## Workflow
 
