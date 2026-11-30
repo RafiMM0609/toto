@@ -53,7 +53,32 @@ search:
   min_delay_seconds: 2.5
   max_delay_seconds: 5.5
 
-# 4. Output & Reporting
+# 4. OpenCode ACP Hybrid Workflow Configuration
+# workflow_mode:
+#   - "hybrid"  (Recommended): Scout uses the selected ACP provider for web research,
+#                              while Analyst & Critic use direct LLM API for strict consistency.
+#   - "all_acp"             : All 3 agents use the selected ACP provider (web tools disabled for Analyst/Critic).
+#   - "direct"              : Legacy mode using SearchTool (Tavily/DDG) + direct LLM API.
+acp:
+  enabled: true
+  workflow_mode: "hybrid"
+  provider: "opencode" # opencode | agy | codex
+  # Optional launch overrides for the provider configured in this file
+  # command: "/path/to/provider"
+  # args: ["acp"]
+  # Optional provider model IDs (leave null to use the provider's default model)
+  model: null
+  scout_model: null
+  analyst_model: null
+  critic_model: null
+  effort: null
+  enable_exa: true
+  timeout_seconds: 240
+  max_tool_calls: 18
+  allowed_tools: ["websearch", "webfetch"]
+  fallback_to_search_tool: true
+
+# 5. Output & Reporting
 output:
   reports_dir: "reports"
   format: "markdown"

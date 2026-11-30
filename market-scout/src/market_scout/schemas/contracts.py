@@ -1,7 +1,7 @@
 """Enterprise Pydantic schemas enforcing strict data validation between agents."""
 
-from typing import List, Optional
-from pydantic import BaseModel, Field, field_validator
+from typing import Any, List, Optional
+from pydantic import BaseModel, Field, model_validator
 
 
 class CompetitorGapItem(BaseModel):
@@ -20,16 +20,12 @@ class PainPointOpportunityItem(BaseModel):
     total_score: float = Field(default=0.0, description="Calculated opportunity score: (severity * frequency * gap) / 10")
     classification: str = Field(default="Strategic Bet", description="Immediate Win (>60) | Strategic Bet (30-60) | Low Value (<30)")
 
-    @field_validator("total_score", mode="before")
-    def calculate_score(cls, v, values):
-        # Auto-compute if missing
-        if isinstance(values, dict):
-            sev = values.get("severity", 5)
-            freq = values.get("frequency", 5)
-            gap = values.get("competitor_gap", 5)
-            computed = (sev * freq * gap) / 10.0
-            return round(computed, 1)
-        return v
+    @model_validator(mode="after")
+    def calculate_score(self) -> "PainPointOpportunityItem":
+        """Auto-compute total_score when left at default 0.0."""
+        if self.total_score == 0.0:
+            self.total_score = round((self.severity * self.frequency * self.competitor_gap) / 10.0, 1)
+        return self
 
 
 class ICEActionItem(BaseModel):
@@ -41,14 +37,12 @@ class ICEActionItem(BaseModel):
     ice_total: int = Field(default=0, description="Impact * Confidence * Ease (1-1000)")
     recommended_channel: str = Field(description="Target channel (e.g., SEO, Reddit outreach, Cold Email, Meta Ads)")
 
-    @field_validator("ice_total", mode="before")
-    def compute_ice(cls, v, values):
-        if isinstance(values, dict):
-            i = values.get("impact", 5)
-            c = values.get("confidence", 5)
-            e = values.get("ease", 5)
-            return i * c * e
-        return v
+    @model_validator(mode="after")
+    def compute_ice(self) -> "ICEActionItem":
+        """Auto-compute ice_total when left at default 0."""
+        if self.ice_total == 0:
+            self.ice_total = self.impact * self.confidence * self.ease
+        return self
 
 
 class AnalystMatricesSchema(BaseModel):
@@ -63,3 +57,16 @@ class CriticEvaluationSchema(BaseModel):
     approved: bool = Field(description="True if score >= 7 and no fabrications detected")
     critique: str = Field(description="Actionable feedback for revision or verification rationale")
     ice_priorities: List[ICEActionItem] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def derive_approved_if_missing(cls, data: Any) -> Any:
+        """Derive approved from score >= 7 when omitted or None."""
+        if isinstance(data, dict) and data.get("approved") is None and "score" in data:
+            try:
+                copied = dict(data)
+                copied["approved"] = int(copied["score"]) >= 7
+                return copied
+            except (TypeError, ValueError):
+                pass
+        return data

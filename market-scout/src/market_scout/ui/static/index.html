@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Market Scout — Hybrid ACP Intelligence Console</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-elev: #121826;
+      --bg-card: #161f31;
+      --bg-input: #0e1420;
+      --border: #25324a;
+      --text: #e6edf7;
+      --muted: #8ea0bd;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.15);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.15);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.15);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.16);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f3f6fb;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f8fafc;
+      --border: #dce4f0;
+      --text: #131c2e;
+      --muted: #5a6c87;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.10);
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.12);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.12);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.10);
+      --purple: #7c3aed;
+      --purple-soft: rgba(124, 58, 237, 0.10);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-badge {
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    nav.tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--bg-card); }
+    .tab-btn.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .status-pill.running { color: var(--amber); background: var(--amber-soft); border-color: rgba(251,191,36,0.4); }
+    .status-pill.completed { color: var(--green); background: var(--green-soft); border-color: rgba(52,211,153,0.4); }
+    .status-pill.failed { color: var(--red); background: var(--red-soft); border-color: rgba(248,113,113,0.4); }
+
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+    }
+    .running .dot { animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .card h2, .card h3 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+      margin-top: 12px;
+    }
+    label:first-of-type { margin-top: 0; }
+
+    input[type="text"], select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-size: 13px;
+      font-family: var(--sans);
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .mode-opt {
+      padding: 8px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--muted);
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .mode-opt small { display: block; font-size: 10px; font-weight: 400; opacity: 0.85; margin-top: 2px; }
+    .mode-opt.selected {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      width: 100%;
+      margin-top: 16px;
+      padding: 11px 16px;
+      background: var(--accent);
+      color: #06121d;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 720px) { .stepper { grid-template-columns: repeat(2, 1fr); } }
+
+    .step-box {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+    }
+    .step-box.RUNNING, .step-box.REVISING { border-color: var(--amber); background: var(--amber-soft); }
+    .step-box.DONE { border-color: var(--green); background: var(--green-soft); }
+    .step-box.FALLBACK { border-color: var(--amber); }
+    .step-box.FAILED { border-color: var(--red); background: var(--red-soft); }
+
+    .step-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .step-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+    .step-detail {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metrics-bar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .metrics-bar span strong { color: var(--text); }
+
+    .feed {
+      height: 360px;
+      overflow-y: auto;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .feed-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .feed-ts { color: var(--muted); flex-shrink: 0; font-size: 11px; }
+    .pill {
+      flex-shrink: 0;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .pill.websearch { background: var(--accent-soft); color: var(--accent); }
+    .pill.webfetch { background: var(--green-soft); color: var(--green); }
+    .pill.stage { background: var(--purple-soft); color: var(--purple); }
+    .pill.audit { background: var(--amber-soft); color: var(--amber); }
+    .pill.warn { background: var(--amber-soft); color: var(--amber); }
+    .pill.error { background: var(--red-soft); color: var(--red); }
+    .pill.done { background: var(--green-soft); color: var(--green); }
+    .pill.info { background: var(--bg-card); color: var(--muted); }
+
+    /* Reports Library */
+    .reports-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .reports-layout { grid-template-columns: 1fr; } }
+
+    .report-list {
+      max-height: 75vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .report-item {
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .report-item:hover, .report-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .report-item .title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+    .report-item .meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+
+    .report-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .markdown-body {
+      max-height: 70vh;
+      overflow-y: auto;
+      padding-right: 6px;
+      font-size: 14px;
+    }
+    .markdown-body h1 { font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .markdown-body h2 { font-size: 16px; margin-top: 22px; color: var(--accent); }
+    .markdown-body h3 { font-size: 14px; margin-top: 16px; }
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 12.5px;
+    }
+    .markdown-body th, .markdown-body td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .markdown-body th { background: var(--bg-input); font-weight: 700; }
+    .markdown-body tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+    .markdown-body pre {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .markdown-body code {
+      font-family: var(--mono);
+      background: var(--bg-input);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .markdown-body pre code { background: transparent; padding: 0; }
+    .markdown-body blockquote {
+      margin: 10px 0;
+      padding: 6px 12px;
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 6px 6px 0;
+    }
+    .markdown-body a { color: var(--accent); }
+
+    /* KPIs & Tables */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 780px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 4px; }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.data-table th, table.data-table td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    table.data-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+
+    .doctor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .doc-card {
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+    }
+    .doc-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🛰️ Market Scout</span>
+      <span class="brand-badge">Hybrid ACP Console</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="mission">Live Mission</button>
+      <button class="tab-btn" data-tab="reports">Reports Library</button>
+      <button class="tab-btn" data-tab="ledger">Execution Ledger</button>
+      <button class="tab-btn" data-tab="doctor">System Doctor</button>
+    </nav>
+    <div class="header-actions">
+      <div id="global-status-pill" class="status-pill"><span class="dot"></span><span id="global-status-text">IDLE</span></div>
+      <button id="theme-toggle" class="btn" title="Toggle light/dark theme">🌓</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: LIVE MISSION -->
+    <section id="tab-mission" class="view active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>🚀 Launch Research Cycle</h2>
+          <form id="launch-form">
+            <label for="f-niche">Target Niche or Product</label>
+            <input id="f-niche" type="text" required placeholder="e.g. AI Coding Agents" />
+
+            <label for="f-competitors">Competitors (optional, auto-discovered if empty)</label>
+            <input id="f-competitors" type="text" placeholder="e.g. Cursor, Windsurf, Aider" />
+
+            <label for="f-geo">Geography</label>
+            <input id="f-geo" type="text" placeholder="Global" />
+
+            <label for="f-platform">Showoff Distribution Platform</label>
+            <select id="f-platform">
+              <option value="x">X (Twitter Thread)</option>
+              <option value="linkedin">LinkedIn (Executive Post & Carousel)</option>
+              <option value="general">General (Multi-Channel)</option>
+            </select>
+
+            <label>Workflow Execution Mode</label>
+            <div class="mode-grid" id="mode-selector">
+              <div class="mode-opt selected" data-mode="hybrid">Hybrid<small>ACP Scout + API</small></div>
+              <div class="mode-opt" data-mode="all_acp">All ACP<small>Provider for all agents</small></div>
+              <div class="mode-opt" data-mode="direct">Direct<small>Legacy Search</small></div>
+            </div>
+
+            <label for="f-scout-provider">Scout Provider</label>
+            <select id="f-scout-provider"></select>
+            <label for="f-acp-model">Scout Model (optional)</label>
+            <input id="f-acp-model" type="text" list="scout-models" placeholder="Provider default" />
+            <datalist id="scout-models"></datalist>
+
+            <button id="launch-btn" class="btn btn-primary" type="submit">Start Autonomous Research</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>⚙️ Live Pipeline & ACP Tool Stream</h2>
+          <div class="stepper" id="stepper">
+            <div class="step-box" data-stage="scout">
+              <div class="step-top"><span>1. Scout</span><span class="step-badge">PENDING</span></div>
+              <div class="step-detail">Waiting</div>
+            </div>
+            <div class="step-box" data-stage="validator">
+              <div class="step-top"><span>2. Validator</span><span class="step-badge">PENDING</span></div>
+              <div class="step-detail">Waiting</div>
+            </div>
+            <div class="step-box" data-stage="analyst">
+              <div class="step-top"><span>3. Analyst</span><span class="step-badge">PENDING</span></div>
+              <div class="step-detail">Waiting</div>
+            </div>
+            <div class="step-box" data-stage="critic">
+              <div class="step-top"><span>4. Critic</span><span class="step-badge">PENDING</span></div>
+              <div class="step-detail">Waiting</div>
+            </div>
+            <div class="step-box" data-stage="compile">
+              <div class="step-top"><span>5. Compile</span><span class="step-badge">PENDING</span></div>
+              <div class="step-detail">Waiting</div>
+            </div>
+          </div>
+
+          <div class="metrics-bar">
+            <span>Mode: <strong id="m-mode">-</strong></span>
+            <span>Scout: <strong id="m-provider">-</strong></span>
+            <span>Source matches: <strong id="m-sources">-</strong></span>
+            <span>Audit Score: <strong id="m-score">-/10</strong></span>
+            <span>Revisions: <strong id="m-rev">0</strong></span>
+            <span id="m-report-link-wrap" style="display:none">
+              <button class="btn" style="padding:3px 9px;font-size:11px" id="open-latest-report">Open Report →</button>
+            </span>
+          </div>
+          <div id="m-coverage" hidden></div>
+
+          <div id="live-feed" class="feed">
+            <div class="feed-row"><span class="feed-ts">--:--:--</span><span class="pill info">ready</span><span>Waiting for mission launch...</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REPORTS LIBRARY -->
+    <section id="tab-reports" class="view">
+      <div class="reports-layout">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h2 style="margin:0">📚 Reports</h2>
+            <button id="refresh-reports" class="btn" style="padding:5px 10px;font-size:12px">Refresh</button>
+          </div>
+          <div id="report-list" class="report-list"></div>
+        </div>
+        <div class="card">
+          <div class="report-toolbar">
+            <div>
+              <strong id="active-report-title">Select a report</strong>
+              <div id="active-report-meta" style="font-size:12px;color:var(--muted)"></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="toggle-raw-btn" class="btn" style="font-size:12px">Raw MD</button>
+              <button id="copy-showoff-btn" class="btn" style="font-size:12px">Copy Showoff Kit</button>
+              <button id="copy-md-btn" class="btn" style="font-size:12px">Copy Full MD</button>
+              <button id="download-md-btn" class="btn" style="font-size:12px">Download .md</button>
+            </div>
+          </div>
+          <div id="report-viewer" class="markdown-body">
+            <p style="color:var(--muted)">Choose a report from the list on the left to inspect matrices, ICE priorities, and the distribution kit.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: EXECUTION LEDGER -->
+    <section id="tab-ledger" class="view">
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Total Runs</div><div id="kpi-total" class="kpi-val">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Success Rate</div><div id="kpi-rate" class="kpi-val">0%</div></div>
+        <div class="kpi-card"><div class="kpi-label">Avg Audit Score</div><div id="kpi-score" class="kpi-val">0/10</div></div>
+        <div class="kpi-card"><div class="kpi-label">Direct LLM Tokens</div><div id="kpi-tokens" class="kpi-val">0</div></div>
+      </div>
+      <div class="card" style="overflow-x:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h2 style="margin:0">📊 Execution Audit Ledger</h2>
+          <button id="refresh-ledger" class="btn" style="padding:5px 10px;font-size:12px">Refresh</button>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th><th>Started</th><th>Niche</th><th>Mode</th><th>Engine</th><th>Status</th><th>Score</th><th>Calls</th><th>Source matches</th><th>Time</th><th>Tokens</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: SYSTEM DOCTOR -->
+    <section id="tab-doctor" class="view">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <h2 style="margin:0">🩺 System Health & Scout Provider</h2>
+            <div id="doctor-summary" style="font-size:13px;color:var(--muted);margin-top:4px">Running diagnostics...</div>
+          </div>
+          <div>
+            <button id="rerun-doctor" class="btn">Re-run Doctor</button>
+            <button id="test-scout-search" class="btn btn-primary">Test Live Search</button>
+          </div>
+        </div>
+        <div id="doctor-grid" class="doctor-grid"></div>
+        <div id="doctor-recs" style="margin-top:14px"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      selectedMode: "hybrid",
+      rawMode: false,
+      activeReport: null,
+      latestReportFilename: "",
+      sse: null,
+      doctorRequest: 0,
+    };
+    const providerSelect = document.getElementById("f-scout-provider");
+    const modelInput = document.getElementById("f-acp-model");
+
+    // Theme toggle
+    const savedTheme = localStorage.getItem("ms_theme") || "dark";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+    document.getElementById("theme-toggle").onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("ms_theme", next);
+    };
+
+    // Tab switching
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "tab-" + tab));
+      if (tab === "reports") loadReports();
+      if (tab === "ledger") loadLedger();
+      if (tab === "doctor") loadDoctor();
+    }
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => switchTab(btn.dataset.tab);
+    });
+
+    // Mode selector
+    function selectMode(mode) {
+      state.selectedMode = mode;
+      document.querySelectorAll(".mode-opt").forEach(el => el.classList.toggle("selected", el.dataset.mode === mode));
+      providerSelect.disabled = mode === "direct";
+      modelInput.disabled = mode === "direct";
+    }
+    document.querySelectorAll(".mode-opt").forEach(el => {
+      el.onclick = () => selectMode(el.dataset.mode);
+    });
+
+    // XSS-safe HTML escaping + lightweight Markdown renderer
+    function esc(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function inlineMd(line) {
+      let out = esc(line);
+      out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+      out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      out = out.replace(/&lt;(https?:\/\/[^\s<]+?)&gt;/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+      return out;
+    }
+
+    function renderMarkdown(md) {
+      const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+      let html = [];
+      let inCode = false;
+      let codeBuf = [];
+      let inList = false;
+      let i = 0;
+
+      const closeList = () => { if (inList) { html.push("</ul>"); inList = false; } };
+
+      while (i < lines.length) {
+        const line = lines[i];
+        if (line.trim().startsWith("```")) {
+          closeList();
+          if (inCode) {
+            html.push("<pre><code>" + esc(codeBuf.join("\n")) + "</code></pre>");
+            codeBuf = [];
+            inCode = false;
+          } else {
+            inCode = true;
+          }
+          i++;
+          continue;
+        }
+        if (inCode) { codeBuf.push(line); i++; continue; }
+
+        // Markdown table
+        if (line.includes("|") && i + 1 < lines.length && /^\s*\|?[:\s-|]+\|[:\s-|]*$/.test(lines[i + 1])) {
+          closeList();
+          const parseRow = r => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+          const headers = parseRow(line);
+          i += 2;
+          let tbl = "<table><thead><tr>" + headers.map(h => "<th>" + inlineMd(h) + "</th>").join("") + "</tr></thead><tbody>";
+          while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
+            const cols = parseRow(lines[i]);
+            tbl += "<tr>" + cols.map(c => "<td>" + inlineMd(c) + "</td>").join("") + "</tr>";
+            i++;
+          }
+          tbl += "</tbody></table>";
+          html.push(tbl);
+          continue;
+        }
+
+        if (/^---+$/.test(line.trim())) { closeList(); html.push("<hr/>"); i++; continue; }
+        const hMatch = line.match(/^(#{1,4})\s+(.*)$/);
+        if (hMatch) {
+          closeList();
+          const lvl = hMatch[1].length;
+          html.push(`<h${lvl}>${inlineMd(hMatch[2])}</h${lvl}>`);
+          i++; continue;
+        }
+        if (line.startsWith("> ")) {
+          closeList();
+          html.push("<blockquote>" + inlineMd(line.slice(2)) + "</blockquote>");
+          i++; continue;
+        }
+        const ulMatch = line.match(/^\s*[-*]\s+(.*)$/);
+        if (ulMatch) {
+          if (!inList) { html.push("<ul>"); inList = true; }
+          html.push("<li>" + inlineMd(ulMatch[1]) + "</li>");
+          i++; continue;
+        }
+        if (line.trim() === "") { closeList(); i++; continue; }
+        closeList();
+        html.push("<p>" + inlineMd(line) + "</p>");
+        i++;
+      }
+      closeList();
+      if (inCode) html.push("<pre><code>" + esc(codeBuf.join("\n")) + "</code></pre>");
+      return html.join("\n");
+    }
+
+    // Live feed helpers
+    function eventPillClass(ev) {
+      const t = (ev.type || "").toLowerCase();
+      if (t === "tool_call") {
+        const msg = ((ev.data && ev.data.kind) || ev.message || "").toLowerCase();
+        return msg.includes("fetch") ? ["webfetch", "WEBFETCH"] : ["websearch", "WEBSEARCH"];
+      }
+      if (t === "stage_start") return ["stage", "STAGE"];
+      if (t === "stage_complete") return ["done", "DONE"];
+      if (t === "audit_result") return ["audit", "AUDIT"];
+      if (t === "warning") return ["warn", "WARN"];
+      if (t === "pipeline_error") return ["error", "ERROR"];
+      return ["info", t || "INFO"];
+    }
+
+    function appendFeedEvent(ev) {
+      if (ev.type === "stream_chunk") return;
+      const feed = document.getElementById("live-feed");
+      const row = document.createElement("div");
+      row.className = "feed-row";
+      const ts = ev.timestamp ? ev.timestamp.slice(11, 19) : new Date().toTimeString().slice(0, 8);
+      const [cls, label] = eventPillClass(ev);
+      const tsSpan = document.createElement("span");
+      tsSpan.className = "feed-ts";
+      tsSpan.textContent = ts;
+      const pill = document.createElement("span");
+      pill.className = "pill " + cls;
+      pill.textContent = label;
+      const msg = document.createElement("span");
+      msg.textContent = ev.message || "";
+      row.append(tsSpan, pill, msg);
+      feed.appendChild(row);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function applySnapshot(snap) {
+      const pill = document.getElementById("global-status-pill");
+      pill.className = "status-pill " + (snap.status || "");
+      document.getElementById("global-status-text").textContent = (snap.status || "idle").toUpperCase();
+      document.getElementById("launch-btn").disabled = snap.status === "running";
+      document.getElementById("m-mode").textContent = (snap.workflow_mode || state.selectedMode).toUpperCase();
+      document.getElementById("m-provider").textContent = snap.scout_provider || "-";
+      const sources = snap.source_summary || {};
+      document.getElementById("m-sources").textContent = sources.source_total == null ? "-" : `${sources.source_matched}/${sources.source_total}`;
+      const coverage = document.getElementById("m-coverage");
+      const covered = sources.coverage || [];
+      coverage.hidden = !covered.length;
+      coverage.textContent = covered.map(row => `${row.competitor} (${row.matched ? "matched" : "no match"})`).join(" · ");
+      document.getElementById("m-score").textContent = (snap.audit_score ?? "-") + "/10";
+      document.getElementById("m-rev").textContent = snap.revisions_count ?? 0;
+
+      for (const [k, st] of Object.entries(snap.stages || {})) {
+        const box = document.querySelector(`.step-box[data-stage="${k}"]`);
+        if (!box) continue;
+        box.className = "step-box " + (st.status || "PENDING");
+        box.querySelector(".step-badge").textContent = st.status || "PENDING";
+        box.querySelector(".step-detail").textContent = st.detail || "";
+      }
+
+      if (snap.last_result && snap.last_result.report_filename) {
+        state.latestReportFilename = snap.last_result.report_filename;
+        document.getElementById("m-report-link-wrap").style.display = "inline";
+      } else {
+        document.getElementById("m-report-link-wrap").style.display = "none";
+      }
+
+      const feed = document.getElementById("live-feed");
+      if (snap.events && snap.events.length) {
+        feed.innerHTML = "";
+        snap.events.forEach(appendFeedEvent);
+      }
+    }
+
+    function refreshRunStatus() {
+      fetch("/api/run/status").then(r => r.json()).then(applySnapshot).catch(() => {});
+    }
+
+    function connectSSE() {
+      if (state.sse) state.sse.close();
+      const es = new EventSource("/api/run/stream");
+      state.sse = es;
+      es.onmessage = (e) => {
+        try {
+          const msg = JSON.parse(e.data);
+          if (msg.type === "snapshot") {
+            applySnapshot(msg.snapshot);
+          } else {
+            appendFeedEvent(msg);
+            if (["stage_start","stage_complete","audit_result","pipeline_complete","pipeline_error"].includes(msg.type)) {
+              refreshRunStatus();
+            }
+          }
+        } catch {}
+      };
+    }
+
+    document.getElementById("open-latest-report").onclick = () => {
+      switchTab("reports");
+      if (state.latestReportFilename) openReport(state.latestReportFilename);
+    };
+
+    document.getElementById("launch-form").onsubmit = async (e) => {
+      e.preventDefault();
+      document.getElementById("live-feed").innerHTML = "";
+      const body = {
+        niche: document.getElementById("f-niche").value.trim(),
+        competitors: document.getElementById("f-competitors").value.trim(),
+        geography: document.getElementById("f-geo").value.trim(),
+        platform: document.getElementById("f-platform").value,
+        workflow_mode: state.selectedMode,
+        scout_provider: providerSelect.value,
+        acp_model: modelInput.value,
+      };
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Failed to start mission");
+        return;
+      }
+      refreshRunStatus();
+    };
+
+    async function loadReports() {
+      const res = await fetch("/api/reports");
+      const data = await res.json();
+      const list = document.getElementById("report-list");
+      list.innerHTML = "";
+      if (!data.reports || !data.reports.length) {
+        list.innerHTML = '<div style="color:var(--muted);font-size:13px">No Markdown reports generated yet.</div>';
+        return;
+      }
+      data.reports.forEach((rep, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "report-item" + (state.activeReport && state.activeReport.filename === rep.filename ? " active" : "");
+        btn.innerHTML = `<div class="title">${esc(rep.niche)}</div><div class="meta"><span>${esc(rep.date_generated)}</span><span>${esc(rep.audit_score || rep.platform || "")}</span></div>`;
+        btn.onclick = () => openReport(rep.filename);
+        list.appendChild(btn);
+        if (idx === 0 && !state.activeReport) openReport(rep.filename);
+      });
+    }
+
+    async function openReport(filename) {
+      const res = await fetch("/api/reports/" + encodeURIComponent(filename));
+      if (!res.ok) return;
+      const rep = await res.json();
+      state.activeReport = rep;
+      document.getElementById("active-report-title").textContent = rep.niche || rep.filename;
+      document.getElementById("active-report-meta").textContent = `${rep.filename} • ${rep.date_generated} ${rep.audit_score ? "• Score " + rep.audit_score : ""}`;
+      renderActiveReport();
+      document.querySelectorAll(".report-item").forEach(el => {
+        el.classList.toggle("active", el.querySelector(".title")?.textContent === (rep.niche || rep.filename));
+      });
+    }
+
+    function renderActiveReport() {
+      const viewer = document.getElementById("report-viewer");
+      if (!state.activeReport) return;
+      if (state.rawMode) {
+        viewer.innerHTML = "<pre><code>" + esc(state.activeReport.content) + "</code></pre>";
+      } else {
+        viewer.innerHTML = renderMarkdown(state.activeReport.content);
+      }
+    }
+
+    document.getElementById("refresh-reports").onclick = loadReports;
+    document.getElementById("toggle-raw-btn").onclick = () => {
+      state.rawMode = !state.rawMode;
+      document.getElementById("toggle-raw-btn").textContent = state.rawMode ? "Rendered View" : "Raw MD";
+      renderActiveReport();
+    };
+    document.getElementById("copy-md-btn").onclick = async () => {
+      if (!state.activeReport) return;
+      await navigator.clipboard.writeText(state.activeReport.content);
+    };
+    document.getElementById("copy-showoff-btn").onclick = async () => {
+      if (!state.activeReport) return;
+      const txt = state.activeReport.content;
+      const idx = txt.indexOf("## 📢 7.");
+      const appendix = txt.lastIndexOf("\n## Source Verification");
+      await navigator.clipboard.writeText(txt.slice(Math.max(0, idx), appendix > idx ? appendix : undefined).trimEnd());
+    };
+    document.getElementById("download-md-btn").onclick = () => {
+      if (!state.activeReport) return;
+      const blob = new Blob([state.activeReport.content], { type: "text/markdown" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = state.activeReport.filename;
+      a.click();
+    };
+
+    async function loadLedger() {
+      const res = await fetch("/api/history");
+      const data = await res.json();
+      const s = data.stats || {};
+      document.getElementById("kpi-total").textContent = s.total_runs ?? 0;
+      document.getElementById("kpi-rate").textContent = (s.success_rate ?? 0) + "%";
+      document.getElementById("kpi-score").textContent = (s.avg_audit_score ?? 0) + "/10";
+      document.getElementById("kpi-tokens").textContent = Number(s.total_tokens ?? 0).toLocaleString();
+
+      const tbody = document.getElementById("ledger-tbody");
+      tbody.innerHTML = "";
+      (data.runs || []).forEach(r => {
+        const tr = document.createElement("tr");
+        const fileName = r.report_path ? r.report_path.split(/[\\/]/).pop() : "";
+        const dur = r.duration_seconds > 0 ? r.duration_seconds.toFixed(1) + "s" : "-";
+        const intended = r.scout_provider ? r.scout_provider + "-acp" : "";
+        const engine = r.search_engine && intended && r.search_engine !== intended
+          ? intended + " → " + r.search_engine : r.search_engine || intended || "-";
+        tr.innerHTML = `
+          <td>${esc(r.id)}</td>
+          <td>${esc((r.started_at || "").replace("T", " ").slice(0, 16))}</td>
+          <td>${esc(r.niche || "")}</td>
+          <td><span class="pill info">${esc((r.workflow_mode || "direct").toUpperCase())}</span></td>
+          <td>${esc(engine)}</td>
+          <td><span class="pill ${r.status === "SUCCESS" ? "done" : (r.status === "FAILED" ? "error" : "audit")}">${esc(r.status)}</span></td>
+          <td>${r.status === "SUCCESS" ? esc(r.audit_score) + "/10" : "-"}</td>
+          <td>${esc(r.queries_successful)}/${esc(r.queries_attempted)}</td>
+          <td>${r.source_total == null ? "-" : `${esc(r.source_matched)}/${esc(r.source_total)}`}</td>
+          <td>${esc(dur)}</td>
+          <td>${r.total_tokens ? Number(r.total_tokens).toLocaleString() : "-"}</td>
+          <td>${fileName ? `<button class="btn" style="padding:3px 8px;font-size:11px" data-open="${esc(fileName)}">Open</button>` : "-"}</td>
+        `;
+        const openBtn = tr.querySelector("[data-open]");
+        if (openBtn) {
+          openBtn.onclick = () => { switchTab("reports"); openReport(openBtn.dataset.open); };
+        }
+        tbody.appendChild(tr);
+      });
+    }
+    document.getElementById("refresh-ledger").onclick = loadLedger;
+
+    async function loadDoctor(checkSearch = false) {
+      const request = ++state.doctorRequest;
+      const summary = document.getElementById("doctor-summary");
+      const liveButton = document.getElementById("test-scout-search");
+      const provider = providerSelect.value;
+      const payload = {
+        scout_provider: provider,
+        workflow_mode: state.selectedMode,
+        acp_model: modelInput.value,
+      };
+      summary.textContent = checkSearch ? "Testing native web search…" : "Checking provider…";
+      if (checkSearch) liveButton.disabled = true;
+      let data;
+      try {
+        const response = checkSearch
+          ? await fetch("/api/doctor/search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
+          : await fetch("/api/doctor?" + new URLSearchParams({
+            scout_provider: provider,
+            workflow_mode: state.selectedMode,
+          }));
+        data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Diagnostics request failed");
+      } catch (error) {
+        if (request === state.doctorRequest) summary.textContent = error.message;
+        return;
+      } finally {
+        if (checkSearch) liveButton.disabled = false;
+      }
+      if (request !== state.doctorRequest) return;
+
+      const acp = data.acp_probe || {};
+      summary.textContent =
+        `Workflow: ${(data.workflow_mode || "hybrid").toUpperCase()} · ${acp.provider_label || "ACP"} · ${acp.available ? "Session ready" : "Unavailable"}`;
+
+      const models = document.getElementById("scout-models");
+      models.replaceChildren(...(acp.available_models || []).map(model => {
+        const option = document.createElement("option");
+        option.value = model.value;
+        option.label = model.name || model.value;
+        return option;
+      }));
+      modelInput.placeholder = acp.default_model || "Provider default";
+
+      const grid = document.getElementById("doctor-grid");
+      grid.innerHTML = "";
+      (data.checks || []).forEach(c => {
+        const cls = c.level === "pass" ? "done" : (c.level === "warn" ? "warn" : (c.level === "fail" ? "error" : "info"));
+        const card = document.createElement("div");
+        card.className = "doc-card";
+        card.innerHTML = `<div class="doc-card-head"><span>${esc(c.name)}</span><span class="pill ${cls}">${esc((c.level || "ok").toUpperCase())}</span></div><div style="font-size:12px;color:var(--muted)">${esc(c.detail)}</div>`;
+        grid.appendChild(card);
+      });
+
+      const recs = document.getElementById("doctor-recs");
+      recs.innerHTML = (data.recommendations || []).length
+        ? "<div class='doc-card'><strong>Recommendations:</strong><ul>" + data.recommendations.map(r => `<li>${esc(r)}</li>`).join("") + "</ul></div>"
+        : "";
+    }
+    document.getElementById("rerun-doctor").onclick = () => loadDoctor();
+    document.getElementById("test-scout-search").onclick = () => loadDoctor(true);
+    providerSelect.onchange = () => {
+      modelInput.value = providerSelect.value === state.defaultProvider ? state.defaultModel : "";
+      modelInput.placeholder = "Provider default";
+      document.getElementById("scout-models").replaceChildren();
+      loadDoctor();
+    };
+
+    async function init() {
+      const cfgRes = await fetch("/api/config");
+      const cfg = await cfgRes.json();
+      document.getElementById("f-niche").value = cfg.market.niche || "";
+      document.getElementById("f-competitors").value = (cfg.market.competitors || []).join(", ");
+      document.getElementById("f-geo").value = cfg.market.geography || "Global";
+      document.getElementById("f-platform").value = cfg.market.platform || "x";
+      state.defaultProvider = cfg.acp.provider;
+      state.defaultModel = cfg.acp.scout_model || "";
+      cfg.acp.providers.forEach(provider => {
+        providerSelect.add(new Option(provider.label, provider.id));
+      });
+      providerSelect.value = state.defaultProvider;
+      modelInput.value = state.defaultModel;
+      selectMode(cfg.acp.workflow_mode || "hybrid");
+      refreshRunStatus();
+      connectSSE();
+      loadDoctor();
+    }
+    init();
+  </script>
+</body>
+</html>

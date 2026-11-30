@@ -1,96 +1,179 @@
-"""Enterprise orchestration pipeline with concurrency locking, telemetry, and audit ledger."""
+"""Enterprise orchestration pipeline with hybrid ACP support, concurrency locking, and audit ledger."""
 
-import os
-import uuid
+import time
 import traceback
+import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Any, Callable, Dict, Optional
+
 import httpx
 from rich.console import Console
-from rich.panel import Panel
 
-from .config import AppConfig
-from .llm.client import UniversalLLMClient
-from .agents.scout import ScoutAgent
+from .acp.client import OpenCodeACPClient
 from .agents.analyst import AnalystAgent
 from .agents.critic import CriticAgent
-from .utils.lock import ProcessLock
+from .agents.validator import evidence_appendix, evidence_counts, validate_scout_packet
+from .agents.scout import ScoutAgent
+from .config import AppConfig
 from .db.ledger import ResearchLedger
+from .llm.client import UniversalLLMClient
+from .ui.terminal import TerminalDashboard
+from .utils.lock import ProcessLock
 
 console = Console()
 
 
 class MarketScoutPipeline:
-    """Enterprise-grade orchestration pipeline with verification, concurrency locking, and audit persistence."""
+    """Enterprise-grade orchestration pipeline with hybrid OpenCode ACP, Quality Gate, and SQLite audit ledger."""
 
     def __init__(self, config: AppConfig):
         self.config = config
         self.llm_client = UniversalLLMClient(config.llm)
-        self.ledger = ResearchLedger()
+        self.acp_client = OpenCodeACPClient(config.acp)
+        self.ledger = ResearchLedger(reports_dir=Path(config.output.reports_dir))
 
         self.scout = ScoutAgent(
             market_cfg=config.market,
             llm_cfg=config.llm,
             search_cfg=config.search,
             llm_client=self.llm_client,
+            acp_cfg=config.acp,
+            acp_client=self.acp_client,
         )
         self.analyst = AnalystAgent(
             market_cfg=config.market,
             llm_cfg=config.llm,
             llm_client=self.llm_client,
+            acp_cfg=config.acp,
+            acp_client=self.acp_client,
         )
         self.critic = CriticAgent(
             market_cfg=config.market,
             llm_cfg=config.llm,
             llm_client=self.llm_client,
+            acp_cfg=config.acp,
+            acp_client=self.acp_client,
         )
 
-    def run(self) -> Path:
+    def run(
+        self,
+        event_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        quiet_console: bool = False,
+    ) -> Path:
         """
         Execute full research cycle protected by OS-level file lock,
         recording full telemetry and provenance into SQLite ledger.
         """
-        # Concurrency Guard: Enforce single-instance execution per workspace
         with ProcessLock():
-            return self._execute_cycle()
+            return self._execute_cycle(event_callback=event_callback, quiet_console=quiet_console)
 
-    def _execute_cycle(self) -> Path:
+    def _execute_cycle(
+        self,
+        event_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        quiet_console: bool = False,
+    ) -> Path:
         run_uuid = str(uuid.uuid4())
+        t_start = time.monotonic()
+        workflow_mode = self.config.acp.get_effective_workflow_mode()
         reports_dir = Path(self.config.output.reports_dir)
         reports_dir.mkdir(parents=True, exist_ok=True)
         date_str = datetime.now().strftime("%Y-%m-%d_%H%M%S")
         safe_niche = "".join(c if c.isalnum() else "_" for c in self.config.market.niche.lower())[:30]
 
-        self.ledger.log_start(run_uuid=run_uuid, niche=self.config.market.niche)
+        dashboard: Optional[TerminalDashboard] = None
+        if not quiet_console and event_callback is None:
+            dashboard = TerminalDashboard(console=console, config=self.config)
+            dashboard.start(run_uuid=run_uuid)
 
-        console.print(Panel(
-            f"[bold cyan]Market Scout Enterprise Autonomous Research Cycle[/bold cyan]\n"
-            f"Run ID: [dim]{run_uuid}[/dim]\n"
-            f"Niche: [yellow]{self.config.market.niche}[/yellow]\n"
-            f"LLM Provider: [green]{self.config.llm.provider}[/green] ({self.config.llm.hoster_base_url})\n"
-            f"Default Model: [magenta]{self.config.llm.default_model}[/magenta]",
-            title="🚀 Starting Pipeline",
-            border_style="cyan"
-        ))
+        def emit(
+            ev_type: str,
+            stage: str = "",
+            message: str = "",
+            data: Optional[Dict[str, Any]] = None,
+        ) -> None:
+            payload: Dict[str, Any] = {
+                "type": ev_type,
+                "stage": stage,
+                "message": message,
+                "timestamp": datetime.now().isoformat(),
+                "data": data or {},
+            }
+            if dashboard is not None:
+                dashboard.handle_event(payload)
+            if event_callback is not None:
+                event_callback(payload)
+
+        def relay_agent_event(ev: Dict[str, Any]) -> None:
+            emit(
+                ev_type=str(ev.get("type", "log")),
+                stage=str(ev.get("stage", "scout")),
+                message=str(ev.get("message", "")),
+                data=ev.get("data") or {},
+            )
+
+        self.ledger.log_start(
+            run_uuid=run_uuid,
+            niche=self.config.market.niche,
+            workflow_mode=workflow_mode,
+            scout_provider=self.config.acp.get_effective_provider() if self.config.acp.uses_acp_for("scout") else None,
+        )
+
+        emit(
+            "pipeline_start",
+            message=f"Starting {workflow_mode.upper()} research pipeline for '{self.config.market.niche}'",
+            data={
+                "run_uuid": run_uuid,
+                "niche": self.config.market.niche,
+                "geography": self.config.market.geography,
+                "platform": self.config.market.platform,
+                "workflow_mode": workflow_mode,
+            },
+        )
+
+        completion_data: Optional[Dict[str, Any]] = None
+        error_data: Optional[Dict[str, Any]] = None
 
         try:
-            # Step 1: Scout Deep Multi-Vector Gathering & Provenance Check
-            console.print(f"[1/3] 📡 [bold yellow]Agent 1 (The Scout)[/bold yellow] initiating deep multi-vector scan ({self.config.search.max_queries} queries with polite jitter)...")
+            # Step 1: Scout Deep Intelligence Gathering (OpenCode ACP or SearchTool)
+            scout_engine_label = (
+                f"{self.config.acp.get_provider_label()} ACP"
+                if self.config.acp.uses_acp_for("scout")
+                else f"SearchTool ({self.config.search.get_effective_engine()})"
+            )
+            emit("stage_start", stage="scout", message=f"Running via {scout_engine_label}")
 
-            def scout_progress(msg: str) -> None:
-                console.print(f"     [dim]{msg}[/dim]")
-
-            scout_packet, search_meta = self.scout.run(progress_callback=scout_progress)
+            scout_packet, search_meta = self.scout.run(event_callback=relay_agent_event)
 
             if not search_meta.get("is_live_data"):
-                console.print("[bold red]⚠️ Notice: Live search returned 0 results. Provenance flagged as unverified/offline.[/bold red]")
-            else:
-                delay_spent = search_meta.get("total_delay_seconds", 0)
-                console.print(
-                    f"[green]✓ Scout gathered data across {search_meta['successful_queries']}/{search_meta['total_queries_attempted']} "
-                    f"queries (Spent {delay_spent}s in polite rate-limit delays).[/green]\n"
-                )
+                emit("warning", stage="scout", message="Live web research returned 0 verified calls; provenance flagged.")
+
+            emit(
+                "stage_complete",
+                stage="scout",
+                message=(
+                    f"{search_meta.get('successful_queries', 0)}/{search_meta.get('total_queries_attempted', 0)} "
+                    f"calls via {search_meta.get('engine_used', 'unknown')}"
+                ),
+                data=search_meta,
+            )
+
+            emit("stage_start", stage="validator", message="Checking source excerpts against public pages")
+            engine = str(search_meta.get("engine_used", "unknown"))
+            scout_packet, evidence = validate_scout_packet(
+                scout_packet, engine, live_data=bool(search_meta.get("is_live_data")),
+            )
+            source_total, source_matched = evidence_counts(evidence)
+            matched_competitors = {row["competitor"].casefold() for row in evidence if row["status"] == "excerpt matched"}
+            coverage = [
+                {"competitor": name, "matched": name.casefold() in matched_competitors}
+                for name in search_meta.get("competitors", self.config.market.competitors)
+            ]
+            emit(
+                "stage_complete", stage="validator",
+                message=f"{source_matched}/{source_total} unique sources had matching excerpts",
+                data={"source_total": source_total, "source_matched": source_matched, "coverage": coverage},
+            )
 
             # Step 2 & 3: Analyst Synthesis + Critic Active Quality Gate Loop
             max_revisions = 2
@@ -101,39 +184,72 @@ class MarketScoutPipeline:
             revisions_count = 0
 
             for iteration in range(1, max_revisions + 1):
-                iter_label = f" (Revision {iteration - 1})" if iteration > 1 else ""
-                console.print(f"[2/3] 🧠 [bold blue]Agent 2 (The Analyst)[/bold blue] generating matrices{iter_label}...")
+                is_rev = iteration > 1
+                emit(
+                    "stage_start",
+                    stage="analyst",
+                    message=f"Synthesizing strategic matrices (Revision {iteration - 1})" if is_rev else "Synthesizing strategic matrices",
+                    data={"iteration": iteration, "revision": is_rev},
+                )
                 current_draft = self.analyst.run(
                     scout_packet=scout_packet,
-                    critique_feedback=critique_feedback
+                    critique_feedback=critique_feedback,
+                )
+                emit(
+                    "stage_complete",
+                    stage="analyst",
+                    message=f"Draft generated ({len(current_draft):,} chars)",
+                    data={"iteration": iteration, "chars": len(current_draft)},
                 )
 
-                console.print(f"[3/3] ⚖️ [bold magenta]Agent 3 (The Critic)[/bold magenta] auditing draft against quality rubric...")
+                emit(
+                    "stage_start",
+                    stage="critic",
+                    message=f"Auditing draft against quality rubric (Pass {iteration}/{max_revisions})",
+                    data={"iteration": iteration},
+                )
                 eval_res = self.critic.evaluate_draft(
                     scout_packet=scout_packet,
-                    analyst_report=current_draft
+                    analyst_report=current_draft,
                 )
 
-                audit_score = eval_res.get("score", 7)
-                critique_notes = eval_res.get("critique", "")
-                is_approved = eval_res.get("approved", True)
+                audit_score = int(eval_res.get("score", 7))
+                critique_notes = str(eval_res.get("critique", ""))
+                is_approved = bool(eval_res.get("approved", audit_score >= 7))
+                parse_fallback = bool(eval_res.get("parse_fallback", False))
 
-                console.print(f"     📊 Audit Score: [bold]{audit_score}/10[/bold] | Approved: [bold]{is_approved}[/bold]")
-                console.print(f"     📝 Critic Notes: [italic]{critique_notes}[/italic]")
+                emit(
+                    "audit_result",
+                    stage="critic",
+                    message=critique_notes,
+                    data={
+                        "iteration": iteration,
+                        "score": audit_score,
+                        "approved": is_approved,
+                        "critique": critique_notes,
+                        "parse_fallback": parse_fallback,
+                    },
+                )
 
                 if is_approved or iteration == max_revisions:
-                    if not is_approved:
-                        console.print("[yellow]⚠️ Max revisions reached. Finalizing report with quality caveats.[/yellow]")
-                    else:
-                        console.print("[green]✓ Draft successfully passed Quality Gate![/green]")
+                    emit(
+                        "stage_complete",
+                        stage="critic",
+                        message=f"Approved ({audit_score}/10)" if is_approved else f"Finalized after max revisions ({audit_score}/10)",
+                        data={"score": audit_score, "approved": is_approved},
+                    )
                     break
                 else:
                     revisions_count += 1
-                    console.print(f"[yellow]🔄 Draft rejected by Quality Gate (Score < 7). Looping back for revision {iteration}...[/yellow]\n")
+                    emit(
+                        "warning",
+                        stage="critic",
+                        message=f"Draft scored {audit_score}/10 (< 7); triggering Analyst revision {iteration}...",
+                    )
                     critique_feedback = critique_notes
 
             # Step 4: Final Executive Compilation
-            console.print("\n📄 Compiling final Executive Intelligence Report with ICE Action Plan...")
+            emit("stage_start", stage="compile", message="Compiling Executive Intelligence Report & ICE Plan")
             final_report = self.critic.compile_final_report(
                 scout_packet=scout_packet,
                 analyst_report=current_draft,
@@ -141,15 +257,16 @@ class MarketScoutPipeline:
                 critique_notes=critique_notes,
                 search_metadata=search_meta,
             )
+            final_report = final_report.rstrip() + evidence_appendix(evidence) + "\n"
 
             report_filename = f"{date_str}_{safe_niche}.md"
             report_path = reports_dir / report_filename
-
             with open(report_path, "w", encoding="utf-8") as f:
                 f.write(final_report)
 
-            # Record telemetry in SQLite
+            duration_seconds = round(time.monotonic() - t_start, 2)
             prompt_tok, comp_tok = self.llm_client.get_cumulative_tokens()
+
             self.ledger.log_success(
                 run_uuid=run_uuid,
                 audit_score=audit_score,
@@ -160,32 +277,51 @@ class MarketScoutPipeline:
                 tokens_completion=comp_tok,
                 revisions_count=revisions_count,
                 report_path=str(report_path.resolve()),
+                search_engine=str(search_meta.get("engine_used", "")),
+                duration_seconds=duration_seconds,
+                source_total=source_total,
+                source_matched=source_matched,
             )
 
-            console.print(Panel(
-                f"✅ [bold green]Research cycle completed with verified Quality Gate![/bold green]\n"
-                f"Audit Score: [yellow]{audit_score}/10[/yellow]\n"
-                f"Tokens Consumed: [dim]{prompt_tok + comp_tok:,} ({prompt_tok:,} in / {comp_tok:,} out)[/dim]\n"
-                f"Ledger ID: [dim]{run_uuid}[/dim]\n"
-                f"Report saved at: [bold underline]{report_path.resolve()}[/bold underline]",
-                border_style="green"
-            ))
+            emit("stage_complete", stage="compile", message=f"Saved {report_filename}")
 
-            # Dispatch Webhook if configured
             if self.config.output.webhook.enabled and self.config.output.webhook.url:
-                self._send_webhook_notification(report_path, final_report)
+                self._send_webhook_notification(report_path, final_report, emit=emit)
 
+            completion_data = {
+                "run_uuid": run_uuid,
+                "report_path": str(report_path.resolve()),
+                "report_filename": report_filename,
+                "audit_score": audit_score,
+                "revisions_count": revisions_count,
+                "tokens_prompt": prompt_tok,
+                "tokens_completion": comp_tok,
+                "duration_seconds": duration_seconds,
+                "workflow_mode": workflow_mode,
+                "search_meta": search_meta,
+            }
+            emit(
+                "pipeline_complete",
+                stage="compile",
+                message=f"Completed in {duration_seconds:.1f}s (Score: {audit_score}/10)",
+                data=completion_data,
+            )
             return report_path
 
         except Exception as e:
-            # Fatal error guard for unattended cronjobs + ledger recording
-            self.ledger.log_failure(run_uuid=run_uuid, error_message=str(e))
+            duration_seconds = round(time.monotonic() - t_start, 2)
+            self.ledger.log_failure(
+                run_uuid=run_uuid,
+                error_message=str(e),
+                duration_seconds=duration_seconds,
+            )
             crash_filename = f"CRASH_{date_str}_{safe_niche}.log"
             crash_path = reports_dir / crash_filename
             error_dump = (
-                f"CRONJOB FAILURE REPORT\n"
+                "CRONJOB FAILURE REPORT\n"
                 f"Timestamp: {datetime.now().isoformat()}\n"
                 f"Run UUID: {run_uuid}\n"
+                f"Workflow Mode: {workflow_mode}\n"
                 f"Niche: {self.config.market.niche}\n"
                 f"Error: {str(e)}\n\n"
                 f"TRACEBACK:\n{traceback.format_exc()}"
@@ -193,27 +329,44 @@ class MarketScoutPipeline:
             with open(crash_path, "w", encoding="utf-8") as f:
                 f.write(error_dump)
 
-            console.print(Panel(
-                f"❌ [bold red]Pipeline Failed with Unhandled Exception![/bold red]\n"
-                f"Run UUID: {run_uuid}\n"
-                f"Diagnostic crash log written to: [bold underline]{crash_path.resolve()}[/bold underline]\n"
-                f"Error: {e}",
-                border_style="red"
-            ))
+            error_data = {
+                "run_uuid": run_uuid,
+                "error": str(e),
+                "crash_path": str(crash_path.resolve()),
+                "duration_seconds": duration_seconds,
+            }
+            emit("pipeline_error", message=str(e), data=error_data)
             raise e
+        finally:
+            if dashboard is not None:
+                dashboard.stop()
+                if completion_data is not None:
+                    dashboard.render_completion(completion_data)
+                elif error_data is not None:
+                    dashboard.render_error(error_data)
 
-    def _send_webhook_notification(self, report_path: Path, content: str) -> None:
+    def _send_webhook_notification(
+        self,
+        report_path: Path,
+        content: str,
+        emit: Optional[Callable[..., None]] = None,
+    ) -> None:
         """Send notification summary to configured webhook (Discord, Slack, or generic)."""
         url = self.config.output.webhook.url
         try:
             summary_preview = content[:1500] + "\n\n*(Full report available on server)*"
             payload = {
-                "content": f"🚨 **Market Scout New Intelligence Report Available!**\nNiche: {self.config.market.niche}\nFile: `{report_path.name}`\n\n{summary_preview}",
+                "content": (
+                    f"🚨 **Market Scout New Intelligence Report Available!**\n"
+                    f"Niche: {self.config.market.niche}\nFile: `{report_path.name}`\n\n{summary_preview}"
+                ),
                 "text": f"Market Scout: New Report for {self.config.market.niche} ({report_path.name})",
             }
             with httpx.Client(timeout=10.0) as client:
                 res = client.post(url, json=payload)
                 res.raise_for_status()
-            console.print("[green]✓ Webhook notification dispatched.[/green]")
+            if emit:
+                emit("log", stage="compile", message="Webhook notification dispatched.")
         except Exception as e:
-            console.print(f"[yellow]⚠️ Failed to dispatch webhook: {e}[/yellow]")
+            if emit:
+                emit("warning", stage="compile", message=f"Failed to dispatch webhook: {e}")

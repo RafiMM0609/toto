@@ -2,10 +2,10 @@
 
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Literal, Optional, Union
 import yaml
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 # Load environment variables from .env file if present
 for dotenv_candidate in [Path(".env"), Path("market-scout/.env"), Path(__file__).resolve().parent.parent.parent / ".env"]:
@@ -148,6 +148,136 @@ class SearchConfig(BaseModel):
         return "duckduckgo"
 
 
+ACP_PROVIDERS = {
+    "opencode": ("OpenCode", "opencode", ["acp"]),
+    "agy": ("Antigravity", "agy", ["acp", "--sandbox", "--include-default-customizations=false"]),
+    "codex": ("Codex", "codex-acp", []),
+}
+
+
+class ACPConfig(BaseModel):
+    enabled: bool = True
+    workflow_mode: str = "hybrid"  # hybrid | all_acp | direct
+    provider: Literal["opencode", "agy", "codex"] = "opencode"
+    command: Optional[str] = None
+    args: Optional[List[str]] = None
+    model: Optional[str] = None
+    scout_model: Optional[str] = None
+    analyst_model: Optional[str] = None
+    critic_model: Optional[str] = None
+    effort: Optional[str] = None
+    enable_exa: bool = True
+    timeout_seconds: float = 240.0
+    max_tool_calls: int = 18
+    allowed_tools: List[str] = Field(default_factory=lambda: ["websearch", "webfetch"])
+    fallback_to_search_tool: bool = True
+    _run_provider: Optional[str] = PrivateAttr(default=None)
+    _run_model: Optional[str] = PrivateAttr(default=None)
+    _run_mode: Optional[str] = PrivateAttr(default=None)
+
+    def select_for_run(self, *, provider: str = "", model: str = "", mode: str = "") -> None:
+        if provider:
+            if provider not in ACP_PROVIDERS:
+                raise ValueError(f"Unknown Scout provider: {provider}")
+            self._run_provider = provider
+        if model:
+            self._run_model = model
+        if mode:
+            if mode not in {"hybrid", "all_acp", "direct"}:
+                raise ValueError(f"Unknown workflow mode: {mode}")
+            self._run_mode = mode
+
+    def get_configured_provider(self) -> str:
+        provider = (os.getenv("ACP_PROVIDER") or "").strip().lower()
+        return provider if provider in ACP_PROVIDERS else self.provider
+
+    def get_effective_provider(self) -> str:
+        return self._run_provider or self.get_configured_provider()
+
+    def get_provider_label(self) -> str:
+        return ACP_PROVIDERS[self.get_effective_provider()][0]
+
+    def get_effective_args(self) -> List[str]:
+        if self.get_effective_provider() == self.provider and self.args is not None:
+            return list(self.args)
+        return list(ACP_PROVIDERS[self.get_effective_provider()][2])
+
+    def get_effective_workflow_mode(self) -> str:
+        """Resolve effective workflow mode: hybrid | all_acp | direct."""
+        if self._run_mode:
+            return self._run_mode
+        acp_enabled_env = os.getenv("ACP_ENABLED")
+        if acp_enabled_env is not None and acp_enabled_env.strip().lower() in {"false", "0", "no", "off"}:
+            return "direct"
+        if not self.enabled and not (
+            acp_enabled_env is not None and acp_enabled_env.strip().lower() in {"true", "1", "yes", "on"}
+        ):
+            return "direct"
+
+        raw = (os.getenv("WORKFLOW_MODE") or self.workflow_mode or "hybrid").strip().lower().replace("-", "_")
+        if raw in {"hybrid", "all_acp", "direct"}:
+            return raw
+        if raw == "legacy":
+            return "direct"
+        return "hybrid"
+
+    def uses_acp_for(self, role: str) -> bool:
+        """Determine whether the given agent role executes over OpenCode ACP."""
+        mode = self.get_effective_workflow_mode()
+        if mode == "direct":
+            return False
+        if mode == "hybrid":
+            return role.strip().lower() == "scout"
+        return True
+
+    def get_model_for_role(self, role: str) -> Optional[str]:
+        """Resolve optional ACP model override for a role (env -> yaml -> global ACP model)."""
+        role_l = role.strip().lower()
+        role_u = role_l.upper()
+        if role_l == "scout" and self._run_model:
+            return self._run_model
+        provider = self.get_effective_provider()
+        candidates = []
+        if provider == self.get_configured_provider():
+            candidates.append(os.getenv(f"ACP_{role_u}_MODEL"))
+        if provider == self.provider:
+            candidates.append(getattr(self, f"{role_l}_model", None))
+        if provider == self.get_configured_provider():
+            candidates.append(os.getenv("ACP_MODEL"))
+        if provider == self.provider:
+            candidates.append(self.model)
+        for candidate in candidates:
+            if candidate and str(candidate).strip():
+                return str(candidate).strip()
+        return None
+
+    def get_effective_command(self) -> str:
+        """Resolve ACP binary command."""
+        if self.get_effective_provider() == self.get_configured_provider():
+            command = (os.getenv("ACP_COMMAND") or "").strip()
+            if command:
+                return command
+        if self.get_effective_provider() == self.provider and self.command:
+            return self.command.strip()
+        return ACP_PROVIDERS[self.get_effective_provider()][1]
+
+    def get_effective_effort(self) -> Optional[str]:
+        """Resolve optional ACP reasoning effort level."""
+        val = os.getenv("ACP_EFFORT") if self.get_effective_provider() == self.get_configured_provider() else None
+        if not val and self.get_effective_provider() == self.provider:
+            val = self.effort
+        if val and str(val).strip():
+            return str(val).strip()
+        return None
+
+    def get_effective_enable_exa(self) -> bool:
+        """Resolve whether OPENCODE_ENABLE_EXA=1 should be injected for ACP websearch."""
+        env_val = os.getenv("ACP_ENABLE_EXA")
+        if env_val is not None and env_val.strip():
+            return env_val.strip().lower() in {"1", "true", "yes", "on"}
+        return self.enable_exa
+
+
 class WebhookConfig(BaseModel):
     enabled: bool = False
     url: str = ""
@@ -163,6 +293,7 @@ class AppConfig(BaseModel):
     market: MarketConfig = Field(default_factory=MarketConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     search: SearchConfig = Field(default_factory=SearchConfig)
+    acp: ACPConfig = Field(default_factory=ACPConfig)
     output: OutputConfig = Field(default_factory=OutputConfig)
 
 
