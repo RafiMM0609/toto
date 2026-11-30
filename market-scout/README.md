@@ -21,10 +21,21 @@ Codex runs through `codex-acp` when the adapter is installed. Otherwise Market S
 ```sh
 uv run market-scout doctor --scout-provider agy --check-search
 uv run market-scout run --mode hybrid --scout-provider agy --niche "AI Coding Agents"
-uv run market-scout ui
 ```
 
 Replace `agy` with `opencode` or `codex` to change provider per run. Use `ACP_PROVIDER` in `.env` or `acp.provider` in `config.yaml` to set the default. OpenCode is the default. **Live Mission** shows which providers were detected and lets you choose a provider and model. **System Doctor** lists installations and probes the selected provider. **Test Live Search** sends a model request and may use your provider quota.
+
+## Start and stop the dashboard
+
+From the `market-scout` directory, run:
+
+```sh
+uv run market-scout ui
+```
+
+Open `http://127.0.0.1:8765` and choose a Scout provider in **Live Mission**. To stop the dashboard, press `Ctrl+C` in the terminal where you started it. Run the same command to restart it.
+
+If a standalone Codex adapter test prints `Terminated` after you stop it, that message refers to the test process. Stop the dashboard from its own terminal if it is running separately.
 
 ## Workflow
 
