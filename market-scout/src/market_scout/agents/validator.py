@@ -20,8 +20,8 @@ MAX_PAGE_BYTES = 1_500_000
 
 class Evidence(BaseModel):
     url: str = Field(max_length=2048)
-    excerpt: str = Field(min_length=25, max_length=500)
-    claim: str = Field(min_length=1, max_length=360)
+    excerpt: str = Field(default="", max_length=500)
+    claim: str = Field(default="", max_length=360)
     competitor: str = Field(default="", max_length=100)
     published: str = Field(default="", max_length=40)
     tool: str = Field(default="", max_length=80)
@@ -110,18 +110,21 @@ def _normalize(text: str) -> str:
 
 def validate_scout_packet(packet: str, provider: str, *, live_data: bool = True) -> tuple[str, list[dict]]:
     """Strip the proposed evidence block and attach independently checked results."""
-    block = re.search(r"```scout-evidence[^\S\n]*\n(.*?)```", packet, flags=re.DOTALL | re.IGNORECASE)
     candidates = []
-    if block:
+    blocks = list(re.finditer(r"```(?:scout-evidence|json)[^\S\n]*\n(.*?)```", packet, flags=re.DOTALL | re.IGNORECASE))
+    for block in reversed(blocks):
         try:
-            candidates = json.loads(block[1])
+            data = json.loads(block[1])
         except ValueError:
-            pass
-        packet = packet[:block.start()] + packet[block.end():]
+            data = None
+        if isinstance(data, list) and all(isinstance(row, dict) and "url" in row for row in data):
+            candidates = data
+            packet = packet[:block.start()] + packet[block.end():]
+            break
 
     grouped: dict[str, list[Evidence]] = {}
     seen = set()
-    if live_data and isinstance(candidates, list):
+    if live_data:
         for raw in candidates[:MAX_EVIDENCE_ITEMS]:
             try:
                 item = Evidence.model_validate(raw)
@@ -129,20 +132,36 @@ def validate_scout_packet(packet: str, provider: str, *, live_data: bool = True)
             except (ValidationError, ValueError):
                 continue
             excerpt = _normalize(item.excerpt)
+            if item.excerpt and len(excerpt) < 25:
+                continue
             key = (item.url, excerpt, _normalize(item.claim), _normalize(item.competitor))
-            if len(excerpt) < 25 or key in seen or (item.url not in grouped and len(grouped) >= MAX_SOURCES):
+            if key in seen or (item.url not in grouped and len(grouped) >= MAX_SOURCES):
                 continue
             seen.add(key)
             grouped.setdefault(item.url, []).append(item)
+
+        # Preserve provider citations when the tool supplies URLs without verbatim text.
+        for match in re.finditer(r"""https?://[^\s<>"'\[\]()`]+""", packet):
+            if len(grouped) >= MAX_SOURCES:
+                break
+            try:
+                url = _source_url(match[0].rstrip(".,;!"))
+                if url not in grouped:
+                    grouped[url] = [Evidence(url=url)]
+            except (ValidationError, ValueError):
+                continue
 
     rows = []
     if grouped:
         with ThreadPoolExecutor(max_workers=4) as pool:
             for (url, items), text in zip(grouped.items(), pool.map(_page_text, grouped), strict=True):
                 for item in items:
-                    status = "unavailable" if text is None else (
-                        "excerpt matched" if _normalize(item.excerpt) in text else "excerpt not found"
-                    )
+                    if text is None:
+                        status = "unavailable"
+                    elif not item.excerpt:
+                        status = "no excerpt supplied"
+                    else:
+                        status = "excerpt matched" if _normalize(item.excerpt) in text else "excerpt not found"
                     rows.append({**item.model_dump(), "status": status, "provider": provider})
 
     guidance = (
@@ -164,9 +183,8 @@ def evidence_appendix(rows: list[dict]) -> str:
     total, matched = evidence_counts(rows)
     lines.extend(["", f"{matched} of {total} unique sources had a matching excerpt.", ""])
     for row in rows:
-        claim = " ".join(row["claim"].split())
-        context = " · ".join(" ".join(part.split()) for part in (row["competitor"], row["provider"], row["tool"]) if part)
-        lines.append(f"- **{row['status'].capitalize()}** · {claim} ({context}) — <{row['url']}>")
+        detail = " · ".join(" ".join(part.split()) for part in (row["claim"], row["competitor"], row["provider"], row["tool"]) if part)
+        lines.append(f"- **{row['status'].capitalize()}** · {detail} — <{row['url']}>")
         if row["status"] == "excerpt matched":
             lines.append(f"\n> {' '.join(row['excerpt'].split())}\n")
     return "\n".join(lines)

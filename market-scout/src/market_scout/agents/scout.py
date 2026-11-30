@@ -266,8 +266,8 @@ Synthesize your verified findings into a structured 'High-Signal Market Intellig
 End with a fenced ```scout-evidence code block containing a JSON array. Use up to 12 unique URLs and
 prioritize pricing, feature limits, critical claims, and coverage across competitors. Every record has
 "url", "excerpt", "claim", "competitor", "published", and "tool". Use a verbatim excerpt (25–500 characters)
-from the linked page, an empty publication date if unknown, and the real tool name. Omit any record for
-which you lack a verbatim excerpt. The Validator will independently retrieve these source pages."""
+available from the linked page or search snippet. Leave the excerpt or publication date empty if unavailable.
+Include the real tool name. The Validator will independently retrieve these source pages."""
 
         def forward_event(ev: Dict[str, Any]) -> None:
             tagged = dict(ev)

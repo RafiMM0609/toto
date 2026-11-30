@@ -33,4 +33,4 @@ Replace `agy` with `opencode` or `codex` to change provider per run. Use `ACP_PR
 - **All ACP** uses the selected provider for all three agents. Scout is the web research stage.
 - **Direct** uses Tavily or DuckDuckGo for search and the direct LLM API for synthesis and audit.
 
-The Validator retrieves up to 12 public source pages per run and checks whether each supplied excerpt appears in the page text. The dashboard shows source matches and coverage by competitor. The Execution Ledger records matches per run, and each report lists the verification outcome for each checked excerpt. Analyst and Critic assess whether the matched excerpt supports the claim and whether the claim is current.
+The Validator retrieves up to 12 public source pages per run and checks whether each supplied excerpt appears in the page text. It records source links without excerpts separately from matches. The dashboard shows source matches and coverage by competitor. The Execution Ledger records matches per run, and each report lists verification outcomes. Analyst and Critic assess whether the matched excerpt supports the claim and whether the claim is current.

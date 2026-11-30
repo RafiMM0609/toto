@@ -483,6 +483,14 @@ class TestHybridAgentsAndPipeline(unittest.TestCase):
 
 
 class TestSourceValidation(unittest.TestCase):
+    def test_live_citations_without_excerpts_are_not_counted_as_matches(self) -> None:
+        packet = 'See [original source](https://example.com/pricing#section).\n```json\n[{"url":"https://example.com/overview"}]\n```'
+        with patch("market_scout.agents.validator._page_text", return_value="available public page"):
+            _, evidence = validate_scout_packet(packet, "agy-acp")
+        self.assertEqual(evidence_counts(evidence), (2, 0))
+        self.assertEqual([item["status"] for item in evidence], ["no excerpt supplied", "no excerpt supplied"])
+        self.assertEqual(evidence[1]["url"], "https://example.com/pricing")
+
     def test_duplicate_sources_and_unmatched_excerpts(self) -> None:
         row = {"url": "https://Example.com/pricing#extra", "excerpt": "The listed cost is ten dollars per seat.", "claim": "Seat pricing"}
         packet = "Unverified Scout text\n```scout-evidence\n" + json.dumps([
