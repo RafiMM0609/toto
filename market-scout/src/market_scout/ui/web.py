@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import re
 import threading
 import time
@@ -12,10 +13,12 @@ import webbrowser
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
+import yaml
 from rich.console import Console
 from rich.panel import Panel
 
@@ -77,6 +80,7 @@ class RunManager:
             self.last_result = {}
             self.last_error = ""
             job_id = self.job_id
+            self._cond.notify_all()
 
         worker = threading.Thread(
             target=self._run_worker,
@@ -187,7 +191,7 @@ class RunManager:
 
     def wait_next_events(self, cursor: int, timeout: float = 10.0) -> tuple[List[Dict[str, Any]], int, str]:
         with self._lock:
-            if cursor >= self._event_offset + len(self.events) and self.status == "running":
+            if cursor >= self._event_offset + len(self.events):
                 self._cond.wait(timeout=timeout)
             batch = self.events[max(0, cursor - self._event_offset):]
             return batch, self._event_offset + len(self.events), self.status
@@ -206,11 +210,13 @@ def _sanitize_config(cfg: AppConfig) -> Dict[str, Any]:
         },
         "llm": {
             "provider": cfg.llm.provider,
+            "hoster_base_url": cfg.llm.get_effective_base_url(),
+            "api_key_env": cfg.llm.api_key_env,
             "default_model": cfg.llm.default_model,
             "scout_model": cfg.llm.get_model_for_agent("scout"),
             "analyst_model": cfg.llm.get_model_for_agent("analyst"),
             "critic_model": cfg.llm.get_model_for_agent("critic"),
-            "has_api_key": bool(cfg.llm.get_api_key()),
+            "has_api_key": bool(cfg.llm.get_api_key() and "your_" not in cfg.llm.get_api_key()),
         },
         "search": {
             "engine": cfg.search.get_effective_engine(),
@@ -281,6 +287,110 @@ def _load_static_index() -> bytes:
     return b"<h1>Market Scout UI static assets missing</h1>"
 
 
+LLM_PROVIDER_PRESETS: Dict[str, Dict[str, str]] = {
+    "opencode-go": {
+        "hoster_base_url": "https://opencode.ai/zen/go/v1",
+        "api_key_env": "OPENCODE_API_KEY",
+        "default_model": "deepseek-v4.1-flash",
+    },
+    "openrouter": {
+        "hoster_base_url": "https://openrouter.ai/api/v1",
+        "api_key_env": "OPENROUTER_API_KEY",
+        "default_model": "deepseek/deepseek-chat",
+    },
+    "openai": {
+        "hoster_base_url": "https://api.openai.com/v1",
+        "api_key_env": "OPENAI_API_KEY",
+        "default_model": "gpt-4o-mini",
+    },
+    "ollama": {
+        "hoster_base_url": "http://localhost:11434/v1",
+        "api_key_env": "OLLAMA_API_KEY",
+        "default_model": "llama3.1",
+    },
+}
+
+
+def _update_dotenv(env_path: Path, updates: Dict[str, str]) -> List[str]:
+    """Safely update or append KEY=VALUE entries in .env with 0600 permissions and live os.environ sync."""
+    clean_updates: Dict[str, str] = {}
+    for key, val in updates.items():
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", key):
+            raise ValueError(f"Invalid environment variable name: {key}")
+        cleaned = str(val).strip()
+        if not cleaned:
+            continue
+        if "\n" in cleaned or "\r" in cleaned:
+            raise ValueError(f"Secret value for {key} cannot contain newlines.")
+        clean_updates[key] = cleaned
+
+    if not clean_updates:
+        return []
+
+    env_path.parent.mkdir(parents=True, exist_ok=True)
+    lines = env_path.read_text(encoding="utf-8", errors="replace").splitlines() if env_path.is_file() else []
+    replaced = set()
+    new_lines: List[str] = []
+
+    for line in lines:
+        stripped = line.strip()
+        matched_key = None
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            k = stripped.split("=", 1)[0].strip()
+            if k in clean_updates:
+                matched_key = k
+        if matched_key is not None:
+            new_lines.append(f"{matched_key}={clean_updates[matched_key]}")
+            replaced.add(matched_key)
+        else:
+            new_lines.append(line)
+
+    for k, v in clean_updates.items():
+        if k not in replaced:
+            new_lines.append(f"{k}={v}")
+
+    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    try:
+        os.chmod(env_path, 0o600)
+    except OSError:
+        pass
+
+    for k, v in clean_updates.items():
+        os.environ[k] = v
+
+    return sorted(clean_updates.keys())
+
+
+def _update_config_yaml(cfg_path: Path, llm_updates: Dict[str, Any], search_updates: Dict[str, Any]) -> None:
+    """Persist non-secret LLM and search settings to config.yaml."""
+    data: Dict[str, Any] = {}
+    if cfg_path.is_file():
+        loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            data = loaded
+
+    if llm_updates:
+        llm_section = dict(data.get("llm") or {})
+        agent_models = dict(llm_section.get("agent_models") or {})
+        for role in ("scout", "analyst", "critic"):
+            if role in llm_updates:
+                agent_models[role] = llm_updates[role]
+        for field in ("provider", "hoster_base_url", "api_key_env", "default_model"):
+            if field in llm_updates:
+                llm_section[field] = llm_updates[field]
+        if agent_models:
+            llm_section["agent_models"] = agent_models
+        data["llm"] = llm_section
+
+    if search_updates:
+        search_section = dict(data.get("search") or {})
+        search_section.update(search_updates)
+        data["search"] = search_section
+
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
 class MarketScoutWebServer(ThreadingHTTPServer):
     """Multi-threaded local HTTP server exposing Market Scout dashboard & JSON/SSE APIs."""
 
@@ -292,12 +402,24 @@ class MarketScoutWebServer(ThreadingHTTPServer):
         server_address: tuple[str, int],
         config_path: Optional[str] = None,
         base_config: Optional[AppConfig] = None,
+        env_path: Optional[Path] = None,
     ):
         self.config_path = config_path
+        self.env_path = env_path
         self.base_config = base_config or load_config(config_path)
         self.run_manager = RunManager()
         self.index_html = _load_static_index()
         super().__init__(server_address, MarketScoutRequestHandler)
+
+    def resolve_config_path(self) -> Path:
+        if self.config_path:
+            return Path(self.config_path)
+        return Path("config.yaml")
+
+    def resolve_env_path(self) -> Path:
+        if self.env_path is not None:
+            return Path(self.env_path)
+        return self.resolve_config_path().resolve().parent / ".env"
 
     def current_config(self) -> AppConfig:
         if self.config_path and Path(self.config_path).is_file():
@@ -462,12 +584,122 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {path}"})
 
+    def _allow_local_mutation(self) -> bool:
+        """Restrict settings writes to loopback host and same-origin requests."""
+        host = self.headers.get("Host", "").lower()
+        origin = self.headers.get("Origin")
+        try:
+            hostname = urlparse("//" + host).hostname
+            local_host = hostname == "localhost" or bool(hostname and ip_address(hostname).is_loopback)
+            same_origin = not origin or urlparse(origin).netloc.lower() == host
+            server_ip = ip_address(self.server.server_address[0])
+            if local_host and same_origin and server_ip.is_loopback:
+                return True
+        except ValueError:
+            pass
+        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Settings changes are restricted to local loopback requests."})
+        return False
+
     def do_POST(self) -> None:  # noqa: N802
         server: MarketScoutWebServer = self.server  # type: ignore[assignment]
         path = urlparse(self.path).path
 
-        if path != "/api/run":
+        if path not in {"/api/run", "/api/settings"}:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {path}"})
+            return
+
+        if path == "/api/settings":
+            if not self._allow_local_mutation():
+                return
+            if self.headers.get_content_type() != "application/json":
+                self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Use application/json for settings updates."})
+                return
+            try:
+                payload = self._read_json_body()
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+
+            cfg = server.current_config()
+            llm_updates: Dict[str, Any] = {}
+            search_updates: Dict[str, Any] = {}
+            env_updates: Dict[str, str] = {}
+
+            provider = str(payload.get("llm_provider") or "").strip().lower()
+            if provider:
+                if provider not in LLM_PROVIDER_PRESETS:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Unsupported LLM provider: {provider}"})
+                    return
+                preset = LLM_PROVIDER_PRESETS[provider]
+                llm_updates["provider"] = provider
+                llm_updates["hoster_base_url"] = preset["hoster_base_url"]
+                llm_updates["api_key_env"] = preset["api_key_env"]
+                cfg.llm.provider = provider
+                cfg.llm.hoster_base_url = preset["hoster_base_url"]
+                cfg.llm.api_key_env = preset["api_key_env"]
+
+            base_url = str(payload.get("hoster_base_url") or "").strip()
+            if base_url:
+                if not base_url.startswith(("http://", "https://")):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Base URL must start with http:// or https://"})
+                    return
+                llm_updates["hoster_base_url"] = base_url
+                cfg.llm.hoster_base_url = base_url
+
+            for role, field_key in (("scout", "scout_model"), ("analyst", "analyst_model"), ("critic", "critic_model")):
+                model_val = str(payload.get(field_key) or "").strip()
+                if model_val:
+                    llm_updates[role] = model_val
+                    setattr(cfg.llm.agent_models, role, model_val)
+            if "scout" in llm_updates:
+                llm_updates["default_model"] = llm_updates["scout"]
+                cfg.llm.default_model = llm_updates["scout"]
+
+            search_engine = str(payload.get("search_engine") or "").strip().lower()
+            if search_engine:
+                if search_engine not in {"auto", "exa+tavily", "exa", "tavily", "duckduckgo"}:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Unknown search engine: {search_engine}"})
+                    return
+                search_updates["engine"] = search_engine
+                cfg.search.engine = search_engine
+
+            llm_key = str(payload.get("llm_api_key") or "").strip()
+            if llm_key:
+                env_updates[cfg.llm.api_key_env] = llm_key
+                cfg.llm.api_key = None
+
+            exa_key = str(payload.get("exa_api_key") or "").strip()
+            if exa_key:
+                env_updates["EXA_API_KEY"] = exa_key
+                cfg.search.exa_api_key = None
+
+            tavily_key = str(payload.get("tavily_api_key") or "").strip()
+            if tavily_key:
+                env_updates["TAVILY_API_KEY"] = tavily_key
+                cfg.search.tavily_api_key = None
+
+            try:
+                saved_keys = _update_dotenv(server.resolve_env_path(), env_updates) if env_updates else []
+                if llm_updates or search_updates:
+                    if server.config_path or server.resolve_config_path().is_file():
+                        _update_config_yaml(server.resolve_config_path(), llm_updates, search_updates)
+                server.base_config = cfg
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Failed to persist settings: {exc}"})
+                return
+
+            refreshed = server.current_config()
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "saved_keys": saved_keys,
+                    "config": _sanitize_config(refreshed),
+                    "diagnostics": run_diagnostics(refreshed),
+                },
+            )
             return
 
         try:

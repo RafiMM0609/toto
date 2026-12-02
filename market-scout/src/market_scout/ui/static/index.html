@@ -1,51 +1,56 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Market Scout</title>
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #151716;
-      --bg-elev: #1b1e1c;
-      --bg-card: #1b1e1c;
-      --bg-input: #202421;
-      --border: #3a443d;
-      --text: #f1f4f0;
-      --muted: #aab7ad;
-      --accent: #bde0c7;
-      --accent-text: #17291e;
-      --accent-soft: #293a2f;
-      --green: #bde0c7;
-      --green-soft: #293a2f;
-      --amber: #edd19b;
-      --amber-soft: #3a3122;
-      --red: #f0ad93;
-      --red-soft: #3b2823;
-      --radius: 10px;
+      color-scheme: light;
+      --bg: #f6f9fb;
+      --bg-elev: rgba(255, 255, 255, 0.88);
+      --bg-card: #ffffff;
+      --bg-input: #f1f5f9;
+      --border: #dce4ec;
+      --border-strong: #c2d0de;
+      --text: #0f172a;
+      --muted: #526277;
+      --accent: #059669;
+      --accent-text: #ffffff;
+      --accent-soft: #e6f7f0;
+      --green: #047857;
+      --green-soft: #e6f7f0;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --radius: 12px;
+      --radius-sm: 8px;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --sans: Inter, system-ui, -apple-system, sans-serif;
     }
 
-    html[data-theme="light"] {
-      color-scheme: light;
-      --bg: #fcfcfa;
-      --bg-elev: #fff;
-      --bg-card: #fff;
-      --bg-input: #fff;
-      --border: #d8dfd8;
-      --text: #17211b;
-      --muted: #55645a;
-      --accent: #244b36;
-      --accent-text: #fff;
-      --accent-soft: #e7efe8;
-      --green: #285339;
-      --green-soft: #e7efe8;
-      --amber: #72531e;
-      --amber-soft: #f7efdc;
-      --red: #8f3e28;
-      --red-soft: #f9ebe4;
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b0e11;
+      --bg-elev: rgba(16, 21, 27, 0.88);
+      --bg-card: #131921;
+      --bg-input: #19212c;
+      --border: #242f3d;
+      --border-strong: #324154;
+      --text: #f3f6fa;
+      --muted: #8b98a9;
+      --accent: #10b981;
+      --accent-text: #04150e;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.14);
+      --shadow-card: none;
     }
 
     * { box-sizing: border-box; }
@@ -59,170 +64,363 @@
     }
     button { font: inherit; }
     button:not(:disabled), summary { cursor: pointer; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    a { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    header { border-bottom: 1px solid var(--border); }
-    .header-inner {
-      max-width: 1140px;
-      min-height: 56px;
-      margin: auto;
-      padding-inline: clamp(12px, 4vw, 24px);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0 12px;
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg-elev);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
     }
-    .brand { font-size: 15px; font-weight: 700; white-space: nowrap; }
-    nav.tabs { display: flex; align-items: center; gap: clamp(4px, 2vw, 16px); }
-    .tab-btn, .settings-menu summary {
-      display: flex;
+    .header-inner {
+      max-width: 1180px;
+      min-height: 60px;
+      margin: auto;
+      padding-inline: clamp(14px, 3vw, 24px);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      min-height: 44px;
-      padding: 0 3px;
+      gap: 12px;
+    }
+    .brand {
+      justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       background: none;
+      border: 0;
+      padding: 0;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .brand-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .brand-tag {
+      font-size: 11.5px;
+      font-weight: 650;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+      color: var(--accent);
+      letter-spacing: 0.01em;
+    }
+    nav.tabs {
+      justify-self: center;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: transparent;
       border: 0;
       color: var(--muted);
       font-size: 13px;
+      font-weight: 550;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 700;
+    }
+    .header-actions {
+      justify-self: end;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .theme-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
       white-space: nowrap;
     }
-    .tab-btn.active, .settings-menu:has(.active) summary { color: var(--text); font-weight: 700; }
-    .tab-btn:hover, .settings-menu summary:hover { color: var(--text); }
-    .settings-menu { position: relative; }
-    .settings-menu summary { list-style: none; }
-    .settings-menu summary::-webkit-details-marker { display: none; }
-    .settings-items {
-      position: absolute;
-      z-index: 2;
-      inset-inline-end: 0;
-      top: 100%;
-      width: 174px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--bg-elev);
-      padding: 5px 10px;
-      box-shadow: 0 8px 20px rgb(0 0 0 / 12%);
+    .theme-pill:hover { border-color: var(--accent); color: var(--text); }
+    @media (max-width: 740px) {
+      .header-inner {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        padding-block: 8px;
+        gap: 8px;
+      }
+      nav.tabs {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+        overflow-x: auto;
+      }
+      .tab-btn { padding: 0 11px; font-size: 12.5px; }
     }
-    .settings-items button { width: 100%; text-align: left; }
 
+    /* Main container */
     main {
-      max-width: 1140px;
+      max-width: 1180px;
       margin: auto;
-      padding: clamp(20px, 5vw, 45px) clamp(12px, 4vw, 24px) 36px;
+      padding: clamp(20px, 4vw, 34px) clamp(14px, 3vw, 24px) 48px;
     }
     .view { display: none; }
     .view.active { display: block; }
-    .view > h1, .research-column h1 {
-      margin: 0 0 20px;
-      font-size: clamp(24px, 4vw, 32px);
-      line-height: 1.17;
-      letter-spacing: -.04em;
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
     }
-    .research-column { max-width: 540px; margin-inline: auto; }
+    .page-head h1, .view > h1 {
+      margin: 0;
+      font-size: clamp(24px, 3.6vw, 30px);
+      line-height: 1.15;
+      letter-spacing: -.035em;
+    }
+    .page-sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+    /* Cards & Forms */
     .card {
       min-width: 0;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: clamp(12px, 3vw, 18px);
+      padding: clamp(14px, 2.5vw, 20px);
+      box-shadow: var(--shadow-card);
     }
-    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .card + .card { margin-top: 16px; }
+    .sidebar-stack > .card + .card, .reports-layout > .card + .card { margin-top: 0; }
+
     form { display: grid; gap: 14px; }
-    label { display: grid; gap: 5px; min-width: 0; font-size: 13px; font-weight: 600; }
+    label { display: grid; gap: 5px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text); }
+    .label-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .label-hint { font-size: 11px; font-weight: 400; color: var(--muted); }
     input, textarea, select {
       width: 100%;
       min-width: 0;
-      min-height: 44px;
-      padding: 9px 10px;
+      min-height: 40px;
+      padding: 8px 11px;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       background: var(--bg-input);
       color: var(--text);
-      font: 400 16px/1.4 var(--sans);
+      font: 400 14px/1.4 var(--sans);
     }
-    textarea { min-height: 75px; resize: vertical; }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); outline: none; }
+    textarea { min-height: 78px; resize: vertical; }
     summary {
-      min-height: 44px;
+      min-height: 36px;
       align-content: center;
       color: var(--muted);
       font-size: 13px;
+      font-weight: 600;
       overflow-wrap: anywhere;
     }
-    .option-fields { display: grid; gap: 12px; padding-block: 2px 8px; }
+    .option-fields { display: grid; gap: 12px; padding-block: 6px 4px; }
     .option-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .option-triple { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 640px) {
+      .option-pair, .option-triple { grid-template-columns: 1fr; }
+    }
+
     .btn {
       display: inline-flex;
       justify-content: center;
       align-items: center;
-      min-height: 44px;
-      padding: 8px 12px;
+      gap: 6px;
+      min-height: 38px;
+      padding: 7px 13px;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       background: var(--bg-elev);
       color: var(--text);
       font-size: 13px;
       font-weight: 600;
+      white-space: nowrap;
     }
     .btn:hover:not(:disabled) { border-color: var(--accent); }
+    .btn-sm { min-height: 30px; padding: 4px 10px; font-size: 12px; }
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
       color: var(--accent-text);
       font-weight: 700;
     }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
     .btn:disabled { opacity: .55; cursor: not-allowed; }
-    #launch-btn { width: 100%; min-height: 46px; font-size: 15px; }
-    .run-panel { border-top: 1px solid var(--border); margin-top: 21px; padding-top: 15px; }
-    .run-line { margin: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+    #launch-btn { width: 100%; min-height: 44px; font-size: 14.5px; }
+
+    /* Research 2-column Workspace */
+    .mission-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 350px;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .mission-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    .sidebar-stack { display: grid; gap: 16px; }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .status-row:last-of-type { border-bottom: 0; }
+    .status-key { color: var(--muted); font-size: 12px; }
+    .status-val { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .quick-list { display: grid; gap: 8px; }
+    .quick-report-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+    }
+    .quick-report-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .quick-report-title {
+      font-size: 13px;
+      font-weight: 650;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .quick-report-meta {
+      margin-top: 3px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Run panel & Live Stepper */
+    .run-panel { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 16px; }
+    .run-line { margin: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
     .run-message { margin: 5px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
     .run-line[data-status="failed"], .form-error { color: var(--red); }
-    .form-error { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+    .form-error { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+    .form-success { margin: 0; font-size: 12.5px; color: var(--green); }
     .run-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .run-log { margin-top: 4px; }
-    .stepper { display: grid; gap: 6px; margin-bottom: 10px; }
-    .step-box { display: grid; gap: 2px; }
-    .step-top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 650; }
-    .step-badge, .step-detail, .metrics-bar { color: var(--muted); font-size: 12px; }
-    .step-detail, #m-coverage { overflow-wrap: anywhere; }
-    .metrics-bar { display: flex; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+    .run-log { margin-top: 8px; }
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+    @media (max-width: 680px) { .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .step-box {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      display: grid;
+      gap: 3px;
+    }
+    .step-box.RUNNING, .step-box.REVISING { border-color: var(--amber); background: var(--amber-soft); }
+    .step-box.DONE { border-color: var(--green); background: var(--green-soft); }
+    .step-box.FAILED { border-color: var(--red); background: var(--red-soft); }
+    .step-top { display: flex; justify-content: space-between; gap: 4px; font-size: 11.5px; font-weight: 700; }
+    .step-badge { font-size: 10px; color: var(--muted); }
+    .step-detail {
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .metrics-bar { display: flex; gap: 6px 14px; flex-wrap: wrap; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
     .metrics-bar strong { color: var(--text); }
-    #m-coverage { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
+    #m-coverage { color: var(--muted); font-size: 12px; margin: 0 0 8px; overflow-wrap: anywhere; }
     .feed {
       overflow-y: auto;
-      max-height: 240px;
+      max-height: 250px;
       background: var(--bg-input);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       padding: 8px 10px;
       font: 12px/1.5 var(--mono);
     }
-    .feed-row { display: flex; align-items: flex-start; gap: 7px; padding: 4px 0; }
+    .feed-row { display: flex; align-items: flex-start; gap: 7px; padding: 3px 0; }
     .feed-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-    .feed-ts { color: var(--muted); flex-shrink: 0; }
-    .pill { flex-shrink: 0; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 650; }
-    .pill.websearch, .pill.webfetch, .pill.stage, .pill.info { color: var(--muted); }
+    .feed-ts { color: var(--muted); flex-shrink: 0; font-size: 11px; }
+
+    /* Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .pill.websearch, .pill.webfetch, .pill.stage, .pill.info { background: var(--bg-input); color: var(--muted); border: 1px solid var(--border); }
     .pill.warn, .pill.audit { background: var(--amber-soft); color: var(--amber); }
     .pill.error { background: var(--red-soft); color: var(--red); }
     .pill.done { background: var(--green-soft); color: var(--green); }
-    .section-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .pill.accent { background: var(--accent-soft); color: var(--accent); }
+
+    .section-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
     .section-toolbar h2 { margin: 0; }
     .subtle { color: var(--muted); font-size: 13px; }
     .table-scroll { overflow-x: auto; }
-    .report-actions { margin-left: auto; }
-    .report-actions .btn { margin-bottom: 4px; }
 
     /* Reports Library */
     .reports-layout {
       display: grid;
-      grid-template-columns: minmax(0, 270px) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 275px) minmax(0, 1fr);
       gap: 18px;
       align-items: start;
     }
-    @media (max-width: 720px) {
+    @media (max-width: 780px) {
       .reports-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-      .report-list { max-height: 200px; }
+      .report-list { max-height: 210px; }
     }
-
     .report-list {
       max-height: 75vh;
       overflow-y: auto;
@@ -232,12 +430,11 @@
     }
     .report-item {
       text-align: left;
-      padding: 11px 12px;
-      border-radius: 9px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--bg-input);
       color: var(--text);
-      cursor: pointer;
     }
     .report-item:hover, .report-item.active {
       border-color: var(--accent);
@@ -249,25 +446,82 @@
     .report-toolbar {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
       padding-bottom: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       border-bottom: 1px solid var(--border);
-      overflow-wrap: anywhere;
     }
+    .report-action-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* Executive Report Header + Jump Pills */
+    .exec-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .exec-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .score-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid var(--border-strong);
+    }
+    .audit-notes {
+      margin-bottom: 12px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+    }
+    .audit-notes summary { min-height: 30px; font-size: 12px; color: var(--muted); }
+    .audit-notes p { margin: 6px 0 4px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+
+    .jump-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .jump-pill {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .jump-pill:hover { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
 
     .markdown-body {
-      max-height: 70vh;
+      max-height: 64vh;
       overflow-y: auto;
       padding-right: 6px;
       font-size: 14px;
       overflow-wrap: anywhere;
     }
-    @media (max-width: 720px) { .markdown-body { max-height: none; } }
-    .markdown-body h1 { font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-    .markdown-body h2 { font-size: 16px; margin-top: 22px; color: var(--accent); }
+    @media (max-width: 780px) { .markdown-body { max-height: none; } }
+    .markdown-body h1 { font-size: 19px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-top: 0; }
+    .markdown-body h2 { font-size: 16px; margin-top: 22px; color: var(--accent); scroll-margin-top: 10px; }
+    .markdown-body h2:first-child { margin-top: 4px; }
     .markdown-body h3 { font-size: 14px; margin-top: 16px; }
     .markdown-body table {
       width: 100%;
@@ -286,7 +540,7 @@
     .markdown-body pre {
       background: var(--bg-input);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       padding: 12px;
       overflow-x: auto;
       font-family: var(--mono);
@@ -302,172 +556,317 @@
     .markdown-body pre code { background: transparent; padding: 0; }
     .markdown-body blockquote {
       margin: 10px 0;
-      padding: 6px 12px;
+      padding: 8px 12px;
       border-left: 3px solid var(--accent);
       background: var(--accent-soft);
       border-radius: 0 6px 6px 0;
     }
-    .markdown-body a { color: var(--accent); }
 
-    /* KPIs & Tables */
+    /* KPIs & Run History Table */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 10px 16px;
+      gap: 12px;
       margin-bottom: 16px;
     }
     @media (max-width: 780px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-    .kpi-card { min-width: 0; }
-    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
-    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-card);
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    .ledger-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .ledger-filter { width: 220px; min-height: 32px; padding: 5px 10px; font-size: 12.5px; }
 
     table.data-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
     }
     table.data-table th, table.data-table td {
-      padding: 10px 10px;
+      padding: 8px 7px;
       border-bottom: 1px solid var(--border);
       text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
     }
-    table.data-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    table.data-table th { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+    table.data-table td.niche-cell { white-space: normal; max-width: 230px; min-width: 150px; }
+    .niche-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.35;
+    }
+    .action-group { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .action-group .btn-sm { min-height: 28px; padding: 3px 8px; font-size: 11.5px; }
 
+    /* Diagnostics & Quick Config */
     .doctor-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
       gap: 12px;
-      margin-top: 14px;
+      margin-top: 12px;
     }
     .doc-card {
-      padding: 14px;
-      border-radius: 10px;
+      padding: 13px 14px;
+      border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--bg-input);
+      overflow-wrap: anywhere;
     }
-    .doc-card { overflow-wrap: anywhere; }
     .doc-card-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       margin-bottom: 6px;
       font-weight: 700;
       font-size: 13px;
     }
+    .settings-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .setup-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: var(--shadow-card);
+    }
+    .setup-banner.needs-setup {
+      border-color: var(--amber);
+      background: var(--amber-soft);
+    }
+    .setup-banner-copy {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .template-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .template-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .template-title { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+    .template-desc { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+    .run-meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin: 0 0 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .run-meta-strip strong { color: var(--text); }
   </style>
 </head>
 <body>
   <header>
     <div class="header-inner">
-      <span class="brand">Market Scout</span>
+      <button type="button" class="brand" id="brand-home" aria-label="Market Scout" title="Market Scout">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+          </svg>
+        </span>
+        <span class="brand-tag" id="brand-mode-tag">Direct API</span>
+      </button>
       <nav class="tabs" aria-label="Main navigation">
         <button class="tab-btn active" data-tab="mission" aria-current="page">Research</button>
         <button class="tab-btn" data-tab="reports">Reports</button>
-        <details class="settings-menu" id="settings-menu">
-          <summary>Settings</summary>
-          <div class="settings-items">
-            <button class="tab-btn" data-tab="ledger">Run history</button>
-            <button class="tab-btn" data-tab="doctor">Diagnostics</button>
-            <button id="theme-toggle" class="tab-btn">Light theme</button>
-          </div>
-        </details>
+        <button class="tab-btn" data-tab="ledger">History</button>
+        <button class="tab-btn" data-tab="doctor">Settings</button>
       </nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="theme-pill" type="button" aria-label="Toggle color theme">Light</button>
+      </div>
     </div>
   </header>
 
   <main>
+    <!-- 1. RESEARCH WORKSPACE -->
     <section id="tab-mission" class="view active">
-      <div class="research-column">
-        <h1>Research</h1>
-        <form id="launch-form">
-          <label>Research target
-            <textarea id="f-niche" required rows="2" placeholder="e.g. E-commerce brands that need WhatsApp support"></textarea>
-          </label>
+      <div class="page-head">
+        <div>
+          <h1>Market Research</h1>
+          <p class="page-sub">Uncover competitor gaps, pricing angles, and ready-to-share positioning in minutes.</p>
+        </div>
+      </div>
 
-          <label>Region
-            <input id="f-geo" type="text" placeholder="Global">
-          </label>
+      <div class="setup-banner" id="readiness-card" hidden>
+        <div class="setup-banner-copy">
+          <span id="side-ready-pill" class="pill warn">Setup needed</span>
+          <span id="side-ready-text">Connect your AI API key in Settings to start running market research.</span>
+        </div>
+        <button id="side-configure-btn" class="btn btn-sm">Open Settings</button>
+      </div>
 
-          <details id="research-options">
-            <summary>Research options <span id="options-summary" class="subtle"></span></summary>
-            <div class="option-fields">
-              <div class="option-pair">
-                <label>Search engine
-                  <select id="f-engine">
-                    <option value="auto">Auto (Exa + Tavily)</option>
-                    <option value="exa+tavily">Exa + Tavily</option>
-                    <option value="exa">Exa AI</option>
-                    <option value="tavily">Tavily AI</option>
-                    <option value="duckduckgo">DuckDuckGo</option>
-                  </select>
-                </label>
-                <label>Report distribution
-                  <select id="f-platform">
-                    <option value="x">X</option>
-                    <option value="linkedin">LinkedIn</option>
-                    <option value="general">General</option>
-                  </select>
+      <div class="mission-grid">
+        <div class="card">
+          <h2>New Research</h2>
+          <form id="launch-form">
+            <label>What do you want to research?
+              <textarea id="f-niche" required rows="3" placeholder="e.g. AI Coding Agents, B2B WhatsApp Automation, or Website Builders for Agencies"></textarea>
+            </label>
+
+            <label>Target market or region
+              <input id="f-geo" type="text" placeholder="Global, Indonesia, US, Southeast Asia…">
+            </label>
+
+            <details id="research-options">
+              <summary>Advanced options <span id="options-summary" class="subtle"></span></summary>
+              <div class="option-fields">
+                <div class="option-pair">
+                  <label>Search source
+                    <select id="f-engine">
+                      <option value="auto">Auto (Exa + Tavily)</option>
+                      <option value="exa+tavily">Exa + Tavily</option>
+                      <option value="exa">Exa AI</option>
+                      <option value="tavily">Tavily AI</option>
+                      <option value="duckduckgo">DuckDuckGo</option>
+                    </select>
+                  </label>
+                  <label>Distribution channel
+                    <select id="f-platform">
+                      <option value="x">X (Twitter)</option>
+                      <option value="linkedin">LinkedIn</option>
+                      <option value="general">General</option>
+                    </select>
+                  </label>
+                </div>
+                <label>Specific competitors (optional)
+                  <input id="f-competitors" type="text" placeholder="Leave blank to auto-discover top competitors">
                 </label>
               </div>
-              <label>Competitors
-                <input id="f-competitors" type="text" placeholder="Optional, comma-separated">
-              </label>
+            </details>
+
+            <button id="launch-btn" class="btn btn-primary" type="submit" disabled>Start Research</button>
+            <p id="launch-error" class="form-error" role="alert" hidden></p>
+          </form>
+
+          <div id="run-panel" class="run-panel" hidden>
+            <p class="run-line" id="run-line" role="status" aria-atomic="true"></p>
+            <p class="run-message" id="run-message" hidden></p>
+            <div class="run-actions" id="run-actions" hidden>
+              <button class="btn btn-sm btn-primary" id="open-latest-report" hidden>Open report</button>
+              <button class="btn btn-sm" id="open-run-diagnostics" hidden>Open diagnostics</button>
             </div>
-          </details>
-
-          <button id="launch-btn" class="btn btn-primary" type="submit" disabled>Start research</button>
-          <p id="launch-error" class="form-error" role="alert" hidden></p>
-        </form>
-
-        <div id="run-panel" class="run-panel" hidden>
-          <p class="run-line" id="run-line" role="status" aria-atomic="true"></p>
-          <p class="run-message" id="run-message" hidden></p>
-          <div class="run-actions" id="run-actions" hidden>
-            <button class="btn" id="open-latest-report" hidden>Open report</button>
-            <button class="btn" id="open-run-diagnostics" hidden>Open diagnostics</button>
+            <details class="run-log" open>
+              <summary>Run details</summary>
+              <div class="stepper" id="stepper"></div>
+              <div class="metrics-bar">
+                <span>Mode: <strong id="m-mode">—</strong></span>
+                <span>Search: <strong id="m-provider">—</strong></span>
+                <span>Source matches: <strong id="m-sources">—</strong></span>
+                <span>Audit score: <strong id="m-score">—</strong></span>
+                <span>Revisions: <strong id="m-rev">0</strong></span>
+              </div>
+              <p id="m-coverage" hidden></p>
+              <div id="live-feed" class="feed"></div>
+            </details>
           </div>
-          <details class="run-log">
-            <summary>Run details</summary>
-            <div class="stepper" id="stepper"></div>
-            <div class="metrics-bar">
-              <span>Mode: <strong id="m-mode">—</strong></span>
-              <span>Scout: <strong id="m-provider">—</strong></span>
-              <span>Source matches: <strong id="m-sources">—</strong></span>
-              <span>Audit score: <strong id="m-score">—</strong></span>
-              <span>Revisions: <strong id="m-rev">0</strong></span>
-            </div>
-            <p id="m-coverage" hidden></p>
-            <div id="live-feed" class="feed"></div>
-          </details>
         </div>
+
+        <aside class="sidebar-stack">
+          <div class="card" id="templates-card">
+            <div class="section-toolbar" style="margin-bottom:8px">
+              <h2>Quick Templates</h2>
+              <span class="subtle" style="font-size:11.5px">1-click fill</span>
+            </div>
+            <div class="quick-list">
+              <button type="button" class="template-btn" data-tpl-niche="Competitor teardown for AI customer support & WhatsApp automation tools: pricing tiers, feature gaps, and customer complaints" data-tpl-geo="Indonesia">
+                <div class="template-title">Competitor Teardown</div>
+                <div class="template-desc">Compare pricing, product gaps, and real customer pain points.</div>
+              </button>
+              <button type="button" class="template-btn" data-tpl-niche="Website company profile & agency builders (Framer, Webflow, Lovable): positioning angles, pricing, and buyer objections" data-tpl-geo="Global">
+                <div class="template-title">Pricing &amp; Positioning</div>
+                <div class="template-desc">Spot sharper messaging wedges and underserved market segments.</div>
+              </button>
+              <button type="button" class="template-btn" data-tpl-niche="B2B e-commerce brands in Indonesia showing public demand signals for multi-channel WhatsApp customer service automation" data-tpl-geo="Indonesia">
+                <div class="template-title">B2B Demand &amp; Lead Scout</div>
+                <div class="template-desc">Find target brands with verifiable public buying signals.</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="card" id="recent-reports-card">
+            <div class="section-toolbar" style="margin-bottom:8px">
+              <h2>Recent Reports</h2>
+              <button id="side-all-reports" class="btn btn-sm">View all</button>
+            </div>
+            <div id="side-recent-list" class="quick-list">
+              <p class="subtle" style="margin:0">Loading reports…</p>
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
 
-    <!-- Reports -->
+    <!-- 2. REPORTS LIBRARY -->
     <section id="tab-reports" class="view">
-      <h1>Reports</h1>
+      <div class="page-head">
+        <div>
+          <h1>Reports</h1>
+          <p class="page-sub">Audited market insights, competitor comparisons, and ready-to-share content kits.</p>
+        </div>
+      </div>
       <div class="reports-layout">
         <div class="card">
           <div class="section-toolbar">
             <h2>Saved reports</h2>
-            <button id="refresh-reports" class="btn" style="padding:5px 10px;font-size:12px">Refresh</button>
+            <button id="refresh-reports" class="btn btn-sm">Refresh</button>
           </div>
           <div id="report-list" class="report-list"></div>
         </div>
         <div class="card">
           <div class="report-toolbar" id="report-toolbar" hidden>
             <div>
-              <strong id="active-report-title">Select a report</strong>
-              <div id="active-report-meta" style="font-size:12px;color:var(--muted)"></div>
+              <strong id="active-report-title" style="font-size:17px">Select a report</strong>
+              <div id="active-report-meta" style="font-size:12.5px;color:var(--muted);margin-top:2px"></div>
             </div>
-            <details class="report-actions" id="report-actions" hidden>
-              <summary>Report actions</summary>
-              <button id="toggle-raw-btn" class="btn" style="font-size:12px">View Markdown</button>
-              <button id="copy-showoff-btn" class="btn" style="font-size:12px">Copy distribution kit</button>
-              <button id="copy-md-btn" class="btn" style="font-size:12px">Copy full report</button>
-              <button id="download-md-btn" class="btn">Download Markdown</button>
-            </details>
+            <div class="report-action-row" id="report-actions" hidden>
+              <button id="copy-showoff-btn" class="btn btn-sm btn-primary">Copy Social Kit</button>
+              <button id="copy-md-btn" class="btn btn-sm">Copy Report</button>
+              <button id="download-md-btn" class="btn btn-sm">Download</button>
+              <button id="toggle-raw-btn" class="btn btn-sm">Raw</button>
+            </div>
           </div>
+          <div id="report-exec-header" hidden></div>
+          <div id="report-jump-bar" class="jump-bar" hidden></div>
           <div id="report-viewer" class="markdown-body">
             <p class="subtle">Select a saved report.</p>
           </div>
@@ -475,25 +874,33 @@
       </div>
     </section>
 
-    <!-- Run history -->
+    <!-- 3. HISTORY -->
     <section id="tab-ledger" class="view">
-      <h1>Run history</h1>
+      <div class="page-head">
+        <div>
+          <h1>History</h1>
+          <p class="page-sub">Track past market research runs, quality scores, and saved executive reports.</p>
+        </div>
+      </div>
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">Total Runs</div><div id="kpi-total" class="kpi-val">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">Success Rate</div><div id="kpi-rate" class="kpi-val">0%</div></div>
-        <div class="kpi-card"><div class="kpi-label">Avg Audit Score</div><div id="kpi-score" class="kpi-val">0/10</div></div>
-        <div class="kpi-card"><div class="kpi-label">Direct LLM Tokens</div><div id="kpi-tokens" class="kpi-val">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Research</div><div id="kpi-total" class="kpi-val">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Completion Rate</div><div id="kpi-rate" class="kpi-val">0%</div></div>
+        <div class="kpi-card"><div class="kpi-label">Avg Quality Score</div><div id="kpi-score" class="kpi-val">0/10</div></div>
+        <div class="kpi-card"><div class="kpi-label">AI Token Usage</div><div id="kpi-tokens" class="kpi-val">0</div></div>
       </div>
       <div class="card">
         <div class="section-toolbar">
-          <h2>Recent runs</h2>
-          <button id="refresh-ledger" class="btn" style="padding:5px 10px;font-size:12px">Refresh</button>
+          <h2>Recent research</h2>
+          <div class="ledger-controls">
+            <input id="ledger-filter" class="ledger-filter" type="text" placeholder="Search topic or status…">
+            <button id="refresh-ledger" class="btn btn-sm">Refresh</button>
+          </div>
         </div>
-        <div class="table-scroll" role="region" aria-label="Recent runs" tabindex="0">
+        <div class="table-scroll" role="region" aria-label="Recent research" tabindex="0">
           <table class="data-table">
             <thead>
               <tr>
-                <th>ID</th><th>Started</th><th>Niche</th><th>Mode</th><th>Engine</th><th>Status</th><th>Score</th><th>Calls</th><th>Source matches</th><th>Time</th><th>Tokens</th><th>Action</th>
+                <th>Date</th><th>Research Topic</th><th>Status</th><th>Quality</th><th>Duration</th><th>Action</th>
               </tr>
             </thead>
             <tbody id="ledger-tbody"></tbody>
@@ -501,32 +908,117 @@
         </div>
       </div>
       <section class="run-panel" id="saved-progress" aria-labelledby="saved-progress-title" hidden>
-        <h2 id="saved-progress-title">Run log</h2>
+        <h2 id="saved-progress-title">Research details</h2>
+        <div id="saved-progress-meta" class="run-meta-strip" hidden></div>
         <p id="saved-progress-status" class="subtle" role="status"></p>
         <div id="saved-progress-feed" class="feed" hidden></div>
       </section>
     </section>
 
-    <!-- Diagnostics -->
+    <!-- 4. SETTINGS & DIAGNOSTICS -->
     <section id="tab-doctor" class="view">
-      <h1>Diagnostics</h1>
+      <div class="page-head">
+        <div>
+          <h1>Settings</h1>
+          <p class="page-sub">Connect your AI provider, choose research models, and manage API keys.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>AI &amp; Search Configuration</h2>
+        <form id="settings-form">
+          <div class="option-pair">
+            <label>LLM Provider
+              <select id="s-provider">
+                <option value="opencode-go">OpenCode Go (opencode.ai/zen/go/v1)</option>
+                <option value="openrouter">OpenRouter (openrouter.ai/api/v1)</option>
+                <option value="openai">OpenAI (api.openai.com/v1)</option>
+                <option value="ollama">Ollama (Localhost)</option>
+              </select>
+            </label>
+            <label>Search Engine
+              <select id="s-engine">
+                <option value="auto">Auto (Exa + Tavily)</option>
+                <option value="exa+tavily">Exa + Tavily</option>
+                <option value="exa">Exa AI only</option>
+                <option value="tavily">Tavily AI only</option>
+                <option value="duckduckgo">DuckDuckGo only</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="option-triple">
+            <label>Scout Model
+              <input id="s-scout-model" type="text" list="model-presets" placeholder="deepseek-v4.1-flash">
+            </label>
+            <label>Analyst Model
+              <input id="s-analyst-model" type="text" list="model-presets" placeholder="deepseek-v4-pro">
+            </label>
+            <label>Critic Model
+              <input id="s-critic-model" type="text" list="model-presets" placeholder="deepseek-v4-pro">
+            </label>
+          </div>
+          <datalist id="model-presets">
+            <option value="deepseek-v4.1-flash"></option>
+            <option value="deepseek-v4-pro"></option>
+            <option value="glm-5.3-flash"></option>
+            <option value="glm-5.3"></option>
+            <option value="kimi-k3.1-pro"></option>
+            <option value="qwen4-max"></option>
+            <option value="gpt-5.6-luna"></option>
+            <option value="gemini-4-argon"></option>
+            <option value="deepseek/deepseek-chat"></option>
+            <option value="anthropic/claude-sonnet-4.6"></option>
+            <option value="openai/gpt-4o-mini"></option>
+          </datalist>
+
+          <div class="option-triple">
+            <label>
+              <span class="label-row"><span id="s-llm-key-label">OPENCODE_API_KEY</span><span class="label-hint" id="s-llm-key-status">Not set</span></span>
+              <input id="s-llm-key" type="password" autocomplete="off" placeholder="Paste key (saved to .env)">
+            </label>
+            <label>
+              <span class="label-row"><span>EXA_API_KEY <a href="https://dashboard.exa.ai/api-keys" target="_blank" rel="noopener noreferrer" style="font-weight:400">(get key)</a></span><span class="label-hint" id="s-exa-key-status">Not set</span></span>
+              <input id="s-exa-key" type="password" autocomplete="off" placeholder="Paste Exa key ($10/mo free)">
+            </label>
+            <label>
+              <span class="label-row"><span>TAVILY_API_KEY <a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer" style="font-weight:400">(get key)</a></span><span class="label-hint" id="s-tavily-key-status">Not set</span></span>
+              <input id="s-tavily-key" type="password" autocomplete="off" placeholder="Paste Tavily key (1,000/mo free)">
+            </label>
+          </div>
+
+          <div class="settings-footer">
+            <div>
+              <p id="settings-msg" class="form-success" hidden></p>
+              <p id="settings-err" class="form-error" role="alert" hidden></p>
+            </div>
+            <button id="save-settings-btn" class="btn btn-primary" type="submit">Save &amp; Re-check</button>
+          </div>
+        </form>
+      </div>
+
       <div class="card">
         <div class="section-toolbar">
           <div>
             <h2>System status</h2>
-            <div id="doctor-summary" style="font-size:13px;color:var(--muted);margin-top:4px">Running diagnostics...</div>
+            <div id="doctor-summary" style="font-size:13px;color:var(--muted);margin-top:3px">Running diagnostics...</div>
           </div>
-          <div>
-            <button id="rerun-doctor" class="btn">Refresh checks</button>
-          </div>
+          <button id="rerun-doctor" class="btn btn-sm">Refresh checks</button>
         </div>
         <div id="doctor-grid" class="doctor-grid"></div>
-        <div id="doctor-recs" style="margin-top:14px"></div>
+        <div id="doctor-recs" style="margin-top:12px"></div>
       </div>
     </section>
   </main>
 
   <script>
+    const PROVIDER_DEFAULTS = {
+      "opencode-go": { keyEnv: "OPENCODE_API_KEY", scout: "deepseek-v4.1-flash", analyst: "deepseek-v4-pro", critic: "deepseek-v4-pro" },
+      "openrouter": { keyEnv: "OPENROUTER_API_KEY", scout: "deepseek/deepseek-chat", analyst: "deepseek/deepseek-chat", critic: "deepseek/deepseek-chat" },
+      "openai": { keyEnv: "OPENAI_API_KEY", scout: "gpt-4o-mini", analyst: "gpt-4o", critic: "gpt-4o" },
+      "ollama": { keyEnv: "OLLAMA_API_KEY", scout: "llama3.1", analyst: "llama3.1", critic: "llama3.1" },
+    };
+
     const state = {
       runStatus: "idle",
       submitting: false,
@@ -537,38 +1029,31 @@
       sse: null,
       doctorRequest: 0,
       progressRequest: 0,
+      ledgerRuns: [],
+      config: null,
     };
+
     const engineSelect = document.getElementById("f-engine");
-    const researchOptions = document.getElementById("research-options");
-    const settingsMenu = document.getElementById("settings-menu");
     const launchButton = document.getElementById("launch-btn");
     const launchError = document.getElementById("launch-error");
     const themeToggle = document.getElementById("theme-toggle");
+    const brandModeTag = document.getElementById("brand-mode-tag");
 
     function setTheme(theme) {
       document.documentElement.dataset.theme = theme;
-      themeToggle.textContent = theme === "dark" ? "Light theme" : "Dark theme";
+      const icon = theme === "dark"
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+      themeToggle.innerHTML = `${icon}<span>${theme === "dark" ? "Light" : "Dark"}</span>`;
     }
-
-    setTheme(localStorage.getItem("ms_theme") === "light" ? "light" : "dark");
+    setTheme(localStorage.getItem("ms_theme") === "dark" ? "dark" : "light");
     themeToggle.onclick = () => {
       const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       setTheme(theme);
       localStorage.setItem("ms_theme", theme);
-      settingsMenu.open = false;
-      settingsMenu.querySelector("summary").focus();
     };
-    document.addEventListener("click", event => {
-      if (settingsMenu.open && !settingsMenu.contains(event.target)) settingsMenu.open = false;
-    });
-    settingsMenu.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || !settingsMenu.open) return;
-      settingsMenu.open = false;
-      settingsMenu.querySelector("summary").focus();
-    });
 
     function switchTab(tab, filename = "") {
-      settingsMenu.open = false;
       document.querySelectorAll(".tab-btn[data-tab]").forEach(button => {
         const active = button.dataset.tab === tab;
         button.classList.toggle("active", active);
@@ -576,9 +1061,6 @@
         else button.removeAttribute("aria-current");
       });
       document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "tab-" + tab));
-      const heading = document.querySelector("#tab-" + tab + " h1");
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
       window.scrollTo(0, 0);
       if (tab === "reports") loadReports(filename);
       if (tab === "ledger") loadLedger();
@@ -587,6 +1069,9 @@
     document.querySelectorAll(".tab-btn[data-tab]").forEach(button => {
       button.onclick = () => switchTab(button.dataset.tab);
     });
+    document.getElementById("brand-home").onclick = () => switchTab("mission");
+    document.getElementById("side-configure-btn").onclick = () => switchTab("doctor");
+    document.getElementById("side-all-reports").onclick = () => switchTab("reports");
 
     function updateOptions() {
       const label = engineSelect.selectedOptions[0]?.textContent || "Auto";
@@ -594,7 +1079,6 @@
     }
     engineSelect.onchange = updateOptions;
 
-    // XSS-safe HTML escaping + lightweight Markdown renderer
     function esc(s) {
       return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     }
@@ -605,18 +1089,44 @@
       out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
       out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
       out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-      out = out.replace(/&lt;(https?:\/\/[^\s<]+?)&gt;/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
       return out;
+    }
+
+    function parseExecutiveHeader(md) {
+      const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+      const meta = { title: "", niche: "", date: "", platform: "", provenance: "", score: "", rationale: "" };
+      let bodyStart = 0;
+      let sawHeader = false;
+      for (let i = 0; i < Math.min(lines.length, 16); i++) {
+        const line = lines[i].trim();
+        if (i === 0 && line.startsWith("# ")) { meta.title = line.replace(/^#\s+/, ""); sawHeader = true; bodyStart = i + 1; continue; }
+        if (line.startsWith("**Target Niche:**")) { meta.niche = line.replace("**Target Niche:**", "").trim(); bodyStart = i + 1; continue; }
+        if (line.startsWith("**Date Generated:**")) { meta.date = line.replace("**Date Generated:**", "").trim(); bodyStart = i + 1; continue; }
+        if (line.startsWith("**Target Platform:**")) { meta.platform = line.replace("**Target Platform:**", "").trim(); bodyStart = i + 1; continue; }
+        if (line.startsWith("**Data Provenance:**")) { meta.provenance = line.replace("**Data Provenance:**", "").replace(/\*\*/g, "").trim(); bodyStart = i + 1; continue; }
+        if (line.startsWith("**Research Quality & Audit Score:**")) {
+          const rest = line.replace("**Research Quality & Audit Score:**", "").trim();
+          const m = rest.match(/^(\d+\/10)\s*[—-]\s*(.*)$/);
+          if (m) { meta.score = m[1]; meta.rationale = m[2].replace(/^\*|\*$/g, "").trim(); }
+          else { meta.score = rest; }
+          bodyStart = i + 1;
+          continue;
+        }
+        if (line === "---" && sawHeader) { bodyStart = i + 1; break; }
+        if (line.startsWith("## ")) { break; }
+      }
+      const body = sawHeader ? lines.slice(bodyStart).join("\n").trimStart() : md;
+      return { hasHeader: sawHeader && Boolean(meta.score || meta.provenance || meta.niche), meta, body };
     }
 
     function renderMarkdown(md) {
       const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
       let html = [];
+      let sections = [];
       let inCode = false;
       let codeBuf = [];
       let inList = false;
       let i = 0;
-
       const closeList = () => { if (inList) { html.push("</ul>"); inList = false; } };
 
       while (i < lines.length) {
@@ -630,24 +1140,22 @@
           } else {
             inCode = true;
           }
-          i++;
-          continue;
+          i++; continue;
         }
         if (inCode) { codeBuf.push(line); i++; continue; }
 
-        // Markdown table
         if (line.includes("|") && i + 1 < lines.length && /^\s*\|?[:\s-|]+\|[:\s-|]*$/.test(lines[i + 1])) {
           closeList();
           const parseRow = r => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
           const headers = parseRow(line);
           i += 2;
-          let tbl = "<table><thead><tr>" + headers.map(h => "<th>" + inlineMd(h) + "</th>").join("") + "</tr></thead><tbody>";
+          let tbl = '<div class="table-scroll"><table><thead><tr>' + headers.map(h => "<th>" + inlineMd(h) + "</th>").join("") + "</tr></thead><tbody>";
           while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
             const cols = parseRow(lines[i]);
             tbl += "<tr>" + cols.map(c => "<td>" + inlineMd(c) + "</td>").join("") + "</tr>";
             i++;
           }
-          tbl += "</tbody></table>";
+          tbl += "</tbody></table></div>";
           html.push(tbl);
           continue;
         }
@@ -657,7 +1165,30 @@
         if (hMatch) {
           closeList();
           const lvl = hMatch[1].length;
-          html.push(`<h${lvl}>${inlineMd(hMatch[2])}</h${lvl}>`);
+          const rawTitle = hMatch[2].trim();
+          let idAttr = "";
+          if (lvl === 2) {
+            const secId = "sec-" + sections.length;
+            idAttr = ` id="${secId}"`;
+            const cleanedTitle = rawTitle.replace(/^[^\w]+/, "").replace(/^\d+\.\s*/, "").split("(")[0].trim();
+            const labelMap = [
+              [/executive summary/i, "Summary"],
+              [/competitor vulnerability|pain-point|matri/i, "Matrices"],
+              [/situational|deep[- ]dive/i, "Deep-Dive"],
+              [/weekly action|ice/i, "ICE Plan"],
+              [/positioning|messaging/i, "Positioning"],
+              [/methodology|evidence/i, "Methodology"],
+              [/showoff|distribution/i, "Showoff Kit"],
+              [/source verification/i, "Sources"],
+            ];
+            const mapped = labelMap.find(([rx]) => rx.test(cleanedTitle));
+            let shortLabel = mapped ? mapped[1] : cleanedTitle;
+            if (shortLabel.length > 22) {
+              shortLabel = shortLabel.slice(0, 21).replace(/\s+\S*$/, "") + "…";
+            }
+            sections.push({ id: secId, label: shortLabel || rawTitle.slice(0, 20) });
+          }
+          html.push(`<h${lvl}${idAttr}>${inlineMd(rawTitle)}</h${lvl}>`);
           i++; continue;
         }
         if (line.startsWith("> ")) {
@@ -678,37 +1209,21 @@
       }
       closeList();
       if (inCode) html.push("<pre><code>" + esc(codeBuf.join("\n")) + "</code></pre>");
-      return html.join("\n");
+      return { html: html.join("\n"), sections };
     }
 
-    // Live feed helpers
     function eventPillClass(ev) {
       const t = (ev.type || "").toLowerCase();
       if (t === "tool_call") {
         const msg = ((ev.data && ev.data.kind) || ev.message || "").toLowerCase();
-        return msg.includes("fetch") ? ["webfetch", "WEBFETCH"] : ["websearch", "WEBSEARCH"];
+        return msg.includes("fetch") ? ["webfetch", "FETCH"] : ["websearch", "SEARCH"];
       }
       if (t === "stage_start") return ["stage", "STAGE"];
       if (t === "stage_complete") return ["done", "DONE"];
       if (t === "audit_result") return ["audit", "AUDIT"];
-      if (t === "provider_progress") return ev.data?.phase === "timeout" ? ["warn", "TIMEOUT"] : ["info", "PROVIDER"];
       if (t === "warning") return ["warn", "WARN"];
       if (t === "pipeline_error") return ["error", "ERROR"];
       return ["info", t || "INFO"];
-    }
-
-    function providerMessage(ev) {
-      const data = ev.data;
-      const details = [stages[ev.stage]?.[0], data.provider, data.transport?.toUpperCase()];
-      if (data.phase === "session_ready" || data.phase === "model_selected") {
-        details.push(data.model || "Model not reported");
-      }
-      details.push(ev.message, `${data.elapsed_seconds}s elapsed`);
-      if (data.phase === "timeout") {
-        if (data.operation) details.push(data.operation + (data.request_id == null ? "" : ` #${data.request_id}`));
-        details.push(`${data.idle_seconds}s since last activity`);
-      }
-      return details.filter(Boolean).join(" · ");
     }
 
     function appendFeedEvent(ev, feed = document.getElementById("live-feed")) {
@@ -724,42 +1239,34 @@
       pill.className = "pill " + cls;
       pill.textContent = label;
       const msg = document.createElement("span");
-      msg.textContent = ev.type === "provider_progress" ? providerMessage(ev) : ev.message || "";
+      msg.textContent = ev.message || "";
       row.append(tsSpan, pill, msg);
       feed.appendChild(row);
       feed.scrollTop = feed.scrollHeight;
     }
 
     const stages = {
-      scout: ["Scout", "Finding sources"],
-      validator: ["Validation", "Checking sources"],
-      analyst: ["Analysis", "Analyzing findings"],
-      critic: ["Review", "Reviewing findings"],
-      compile: ["Report", "Writing the report"],
+      scout: ["1. Scout", "Searching web"],
+      validator: ["2. Validator", "Checking URLs"],
+      analyst: ["3. Analyst", "Building matrices"],
+      critic: ["4. Critic", "Auditing draft"],
+      compile: ["5. Report", "Compiling output"],
     };
 
     function explainFailure(snap) {
       const error = snap.last_error || "";
-      const timedOut = /timed out|timeout/i.test(error);
-      const fallbackTimedOut = snap.events?.some(event => event.data?.fallback_to && /timed out|timeout/i.test(event.message));
-      if (/openrouter/i.test(error) && /401|authentication|api.?key/i.test(error)) {
-        return {
-          message: fallbackTimedOut
-            ? "Scout timed out. Fallback needs an OpenRouter API key. Set OPENROUTER_API_KEY or try a narrower target."
-            : "OpenRouter authentication failed. Check OPENROUTER_API_KEY in your configuration.",
-          diagnostics: true,
-        };
+      if (/401|authentication|api.?key|unauthorized/i.test(error)) {
+        return { message: "LLM authentication failed. Configure your API key in Diagnostics & Setup.", diagnostics: true };
       }
-      if (timedOut) return { message: "The provider timed out. Try a narrower target and start again.", diagnostics: false };
-      if (/credential|login|authentication|unauthorized/i.test(error)) {
-        return { message: "The provider could not authenticate. Check its sign-in status and retry.", diagnostics: true };
+      if (/timed out|timeout/i.test(error)) {
+        return { message: "Request timed out. Try a narrower target or verify network connectivity.", diagnostics: false };
       }
-      return { message: "Open run details for the error, then start again when it is resolved.", diagnostics: false };
+      return { message: error || "Open run details to inspect the error.", diagnostics: false };
     }
 
     function updateLaunchButton() {
       launchButton.disabled = state.submitting || state.runStatus === "running";
-      launchButton.textContent = state.submitting ? "Starting…" : state.runStatus === "running" ? "Research in progress" : "Start research";
+      launchButton.textContent = state.submitting ? "Starting…" : state.runStatus === "running" ? "Research in progress…" : "Start research";
     }
 
     function applySnapshot(snap) {
@@ -770,18 +1277,10 @@
       if (status === "idle") return;
 
       const activeStage = Object.entries(snap.stages || {}).find(([, step]) => ["RUNNING", "REVISING"].includes(step.status));
-      let progress = activeStage ? stages[activeStage[0]]?.[1] : "";
-      if (activeStage?.[0] === "scout") {
-        const last = snap.events?.findLast(event => event.stage === "scout" &&
-          (event.type === "provider_progress" || (event.type === "warning" && event.data?.fallback_to)));
-        if (last?.type === "provider_progress" && !["timeout", "session_failed"].includes(last.data.phase)) {
-          progress = last.data.active_tools ? "Searching the web" : "Waiting for provider response";
-        }
-      }
+      const progress = activeStage ? stages[activeStage[0]]?.[1] : "";
       const line = document.getElementById("run-line");
-      const label = status === "failed" ? "Research stopped" : status === "completed" ? "Report ready" : progress || "Research in progress";
       line.dataset.status = status;
-      if (line.textContent !== label) line.textContent = label;
+      line.textContent = status === "failed" ? "Research stopped" : status === "completed" ? "Report ready" : progress || "Research in progress";
 
       const failure = status === "failed" ? explainFailure(snap) : null;
       const message = document.getElementById("run-message");
@@ -792,7 +1291,7 @@
       document.getElementById("open-run-diagnostics").hidden = !failure?.diagnostics;
       document.getElementById("run-actions").hidden = !state.latestReportFilename && !failure?.diagnostics;
 
-      document.getElementById("m-mode").textContent = snap.workflow_mode?.replaceAll("_", " ").toUpperCase() || "—";
+      document.getElementById("m-mode").textContent = (snap.workflow_mode || "direct").toUpperCase();
       document.getElementById("m-provider").textContent = snap.scout_provider || "—";
       const sources = snap.source_summary || {};
       document.getElementById("m-sources").textContent = sources.source_total == null ? "—" : `${sources.source_matched}/${sources.source_total}`;
@@ -805,27 +1304,19 @@
 
       const steps = document.getElementById("stepper");
       steps.replaceChildren();
-      for (const [key, step] of Object.entries(snap.stages || {})) {
-        if (!stages[key] || step.status === "PENDING") continue;
+      for (const [key, meta] of Object.entries(stages)) {
+        const step = (snap.stages || {})[key] || { status: "PENDING", detail: "Waiting" };
         const row = document.createElement("div");
-        row.className = "step-box";
-        const title = document.createElement("div");
-        title.className = "step-top";
-        title.textContent = stages[key][0];
-        const badge = document.createElement("span");
-        badge.className = "step-badge";
-        badge.textContent = step.status;
-        title.appendChild(badge);
-        const detail = document.createElement("div");
-        detail.className = "step-detail";
-        detail.textContent = step.detail || "";
-        row.append(title, detail);
+        row.className = "step-box " + (step.status || "PENDING");
+        row.innerHTML = `<div class="step-top"><span>${esc(meta[0])}</span><span class="step-badge">${esc(step.status)}</span></div><div class="step-detail" title="${esc(step.detail || "")}">${esc(step.detail || "")}</div>`;
         steps.appendChild(row);
       }
 
       const feed = document.getElementById("live-feed");
       feed.replaceChildren();
       (snap.events || []).forEach(event => appendFeedEvent(event));
+
+      if (status === "completed") loadSidebarReports();
     }
 
     function refreshRunStatus() {
@@ -839,11 +1330,10 @@
       es.onmessage = (e) => {
         try {
           const msg = JSON.parse(e.data);
-          if (msg.type === "snapshot") {
-            applySnapshot(msg.snapshot);
-          } else {
+          if (msg.type === "snapshot") applySnapshot(msg.snapshot);
+          else {
             appendFeedEvent(msg);
-            if (["pipeline_start","stage_start","stage_complete","audit_result","provider_progress","warning","pipeline_complete","pipeline_error"].includes(msg.type)) {
+            if (["pipeline_start","stage_start","stage_complete","audit_result","warning","pipeline_complete","pipeline_error"].includes(msg.type)) {
               refreshRunStatus();
             }
           }
@@ -851,10 +1341,7 @@
       };
     }
 
-    document.getElementById("open-latest-report").onclick = () => {
-      switchTab("reports", state.latestReportFilename);
-    };
-
+    document.getElementById("open-latest-report").onclick = () => switchTab("reports", state.latestReportFilename);
     document.getElementById("open-run-diagnostics").onclick = () => switchTab("doctor");
 
     document.getElementById("launch-form").onsubmit = async event => {
@@ -874,7 +1361,6 @@
         document.getElementById("f-niche").focus();
         return;
       }
-
       state.submitting = true;
       updateLaunchButton();
       try {
@@ -885,7 +1371,7 @@
         });
         if (!response.ok) {
           const data = await response.json();
-          throw new Error(data.error || "Research could not start. Try again.");
+          throw new Error(data.error || "Research could not start.");
         }
         state.runStatus = "running";
       } catch (error) {
@@ -898,13 +1384,94 @@
       }
     };
 
+    function formatConfigBadge(cfg) {
+      if (cfg && (cfg.acp?.enabled || String(cfg.workflow_mode || "").toLowerCase().includes("acp"))) {
+        const acpProvider = cfg.acp?.provider ? ` · ${cfg.acp.provider.toUpperCase()}` : "";
+        return `ACP${acpProvider}`;
+      }
+      const p = String(cfg?.llm?.provider || "").toLowerCase();
+      const labels = {
+        "opencode-go": "OpenCode Go",
+        "openrouter": "OpenRouter",
+        "openai": "OpenAI",
+        "ollama": "Ollama",
+      };
+      return labels[p] || (p ? p.toUpperCase() : "Direct API");
+    }
+
+    /* Readiness Banner, Quick Templates & Settings Sync */
+    document.querySelectorAll(".template-btn").forEach(btn => {
+      btn.onclick = () => {
+        const nicheEl = document.getElementById("f-niche");
+        const geoEl = document.getElementById("f-geo");
+        nicheEl.value = btn.dataset.tplNiche || "";
+        if (btn.dataset.tplGeo) geoEl.value = btn.dataset.tplGeo;
+        nicheEl.focus();
+      };
+    });
+
+    function renderReadiness(cfg) {
+      state.config = cfg;
+      if (brandModeTag) brandModeTag.textContent = formatConfigBadge(cfg);
+      const isLocal = /localhost|127\.0\.0\.1/.test(cfg.llm.hoster_base_url || "");
+      const llmReady = isLocal || cfg.llm.has_api_key;
+      const banner = document.getElementById("readiness-card");
+      const pill = document.getElementById("side-ready-pill");
+      const text = document.getElementById("side-ready-text");
+      if (llmReady) {
+        banner.hidden = true;
+      } else {
+        banner.hidden = false;
+        banner.classList.add("needs-setup");
+        pill.className = "pill warn";
+        pill.textContent = "Setup needed";
+        text.textContent = `Connect your ${formatConfigBadge(cfg)} API key in Settings to start running research.`;
+      }
+
+      // Sync settings form values
+      document.getElementById("s-provider").value = PROVIDER_DEFAULTS[cfg.llm.provider] ? cfg.llm.provider : "opencode-go";
+      document.getElementById("s-engine").value = cfg.search.configured_engine || "auto";
+      document.getElementById("s-scout-model").value = cfg.llm.scout_model || "";
+      document.getElementById("s-analyst-model").value = cfg.llm.analyst_model || "";
+      document.getElementById("s-critic-model").value = cfg.llm.critic_model || "";
+      document.getElementById("s-llm-key-label").textContent = cfg.llm.api_key_env || "OPENCODE_API_KEY";
+      document.getElementById("s-llm-key-status").textContent = cfg.llm.has_api_key ? "Configured" : "Not set";
+      document.getElementById("s-llm-key").placeholder = cfg.llm.has_api_key ? "Configured (leave blank to keep)" : "Paste key (saved to .env)";
+      document.getElementById("s-exa-key-status").textContent = cfg.search.has_exa_key ? "Configured" : "Not set";
+      document.getElementById("s-exa-key").placeholder = cfg.search.has_exa_key ? "Configured (leave blank to keep)" : "Paste Exa key ($10/mo free)";
+      document.getElementById("s-tavily-key-status").textContent = cfg.search.has_tavily_key ? "Configured" : "Not set";
+      document.getElementById("s-tavily-key").placeholder = cfg.search.has_tavily_key ? "Configured (leave blank to keep)" : "Paste Tavily key (1,000/mo free)";
+    }
+
+    async function loadSidebarReports() {
+      try {
+        const res = await fetch("/api/reports");
+        const data = await res.json();
+        const box = document.getElementById("side-recent-list");
+        box.innerHTML = "";
+        const items = (data.reports || []).slice(0, 4);
+        if (!items.length) {
+          box.innerHTML = '<p class="subtle" style="margin:0">No reports yet. Launch your first mission.</p>';
+          return;
+        }
+        items.forEach(rep => {
+          const btn = document.createElement("button");
+          btn.className = "quick-report-btn";
+          btn.innerHTML = `<div class="quick-report-title">${esc(rep.niche)}</div><div class="quick-report-meta"><span>${esc(rep.date_generated)}</span><span>${esc(rep.audit_score || "")}</span></div>`;
+          btn.onclick = () => switchTab("reports", rep.filename);
+          box.appendChild(btn);
+        });
+      } catch {}
+    }
+
+    /* Reports View */
     async function loadReports(filename = "") {
       const res = await fetch("/api/reports");
       const data = await res.json();
       const list = document.getElementById("report-list");
       list.innerHTML = "";
       if (!data.reports || !data.reports.length) {
-        list.innerHTML = '<div style="color:var(--muted);font-size:13px">No reports yet.</div>';
+        list.innerHTML = '<div class="subtle">No reports yet.</div>';
         return;
       }
       data.reports.forEach(rep => {
@@ -928,7 +1495,7 @@
       document.getElementById("report-toolbar").hidden = false;
       document.getElementById("report-actions").hidden = false;
       document.getElementById("active-report-title").textContent = rep.niche || rep.filename;
-      document.getElementById("active-report-meta").textContent = `${rep.filename} • ${rep.date_generated} ${rep.audit_score ? "• Score " + rep.audit_score : ""}`;
+      document.getElementById("active-report-meta").textContent = `Generated ${rep.date_generated}`;
       renderActiveReport();
       document.querySelectorAll(".report-item").forEach(el => {
         el.classList.toggle("active", el.dataset.filename === rep.filename);
@@ -937,30 +1504,77 @@
 
     function renderActiveReport() {
       const viewer = document.getElementById("report-viewer");
+      const execBox = document.getElementById("report-exec-header");
+      const jumpBar = document.getElementById("report-jump-bar");
       if (!state.activeReport) return;
+
       if (state.rawMode) {
+        execBox.hidden = true;
+        jumpBar.hidden = true;
         viewer.innerHTML = "<pre><code>" + esc(state.activeReport.content) + "</code></pre>";
-      } else {
-        viewer.innerHTML = renderMarkdown(state.activeReport.content);
+        return;
       }
+
+      const parsed = parseExecutiveHeader(state.activeReport.content);
+      if (parsed.hasHeader) {
+        const m = parsed.meta;
+        let headerHtml = '<div class="exec-banner"><div class="exec-badges">';
+        if (m.platform) headerHtml += `<span class="pill accent">Channel: ${esc(m.platform)}</span>`;
+        if (m.provenance) headerHtml += `<span class="pill done">Verified Web Sources</span>`;
+        headerHtml += `</div>${m.score ? `<span class="score-chip">Quality ${esc(m.score)}</span>` : ""}</div>`;
+        if (m.rationale) {
+          headerHtml += `<details class="audit-notes"><summary>Quality Review Notes (${esc(m.score || "verified")}) — View details</summary><p>${esc(m.rationale)}</p></details>`;
+        }
+        execBox.innerHTML = headerHtml;
+        execBox.hidden = false;
+      } else {
+        execBox.hidden = true;
+      }
+
+      const rendered = renderMarkdown(parsed.body);
+      viewer.innerHTML = rendered.html;
+
+      if (rendered.sections.length) {
+        jumpBar.replaceChildren(...rendered.sections.map(sec => {
+          const btn = document.createElement("button");
+          btn.className = "jump-pill";
+          btn.type = "button";
+          btn.textContent = sec.label;
+          btn.onclick = () => {
+            const target = viewer.querySelector("#" + sec.id);
+            if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+          };
+          return btn;
+        }));
+        jumpBar.hidden = false;
+      } else {
+        jumpBar.hidden = true;
+      }
+    }
+
+    function flashCopy(btn, label) {
+      const prev = btn.textContent;
+      btn.textContent = label;
+      setTimeout(() => { btn.textContent = prev; }, 1400);
     }
 
     document.getElementById("refresh-reports").onclick = () => loadReports();
     document.getElementById("toggle-raw-btn").onclick = () => {
       state.rawMode = !state.rawMode;
-      document.getElementById("toggle-raw-btn").textContent = state.rawMode ? "View formatted report" : "View Markdown";
+      document.getElementById("toggle-raw-btn").textContent = state.rawMode ? "Formatted" : "Raw";
       renderActiveReport();
     };
-    document.getElementById("copy-md-btn").onclick = async () => {
+    document.getElementById("copy-md-btn").onclick = async (e) => {
       if (!state.activeReport) return;
       await navigator.clipboard.writeText(state.activeReport.content);
+      flashCopy(e.target, "Copied ✓");
     };
-    document.getElementById("copy-showoff-btn").onclick = async () => {
+    document.getElementById("copy-showoff-btn").onclick = async (e) => {
       if (!state.activeReport) return;
       const txt = state.activeReport.content;
       const idx = txt.indexOf("## 📢 7.");
-      const appendix = txt.lastIndexOf("\n## Source Verification");
-      await navigator.clipboard.writeText(txt.slice(Math.max(0, idx), appendix > idx ? appendix : undefined).trimEnd());
+      await navigator.clipboard.writeText(idx >= 0 ? txt.slice(idx) : txt);
+      flashCopy(e.target, "Kit Copied ✓");
     };
     document.getElementById("download-md-btn").onclick = () => {
       if (!state.activeReport) return;
@@ -971,6 +1585,37 @@
       a.click();
     };
 
+    /* Run History Ledger */
+    function renderLedgerRows() {
+      const q = (document.getElementById("ledger-filter").value || "").trim().toLowerCase();
+      const tbody = document.getElementById("ledger-tbody");
+      tbody.innerHTML = "";
+      const filtered = state.ledgerRuns.filter(r => !q || `${r.niche} ${r.status} ${r.search_engine}`.toLowerCase().includes(q));
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="subtle" style="text-align:center;padding:18px">No matching research found.</td></tr>';
+        return;
+      }
+      filtered.forEach(r => {
+        const tr = document.createElement("tr");
+        const fileName = r.report_path ? r.report_path.split(/[\\/]/).pop() : "";
+        const dur = r.duration_seconds > 0 ? (r.duration_seconds >= 60 ? `${Math.round(r.duration_seconds / 60)}m ${Math.round(r.duration_seconds % 60)}s` : `${r.duration_seconds.toFixed(0)}s`) : "—";
+        const statusLabel = r.status === "SUCCESS" ? "Completed" : (r.status === "FAILED" ? "Stopped" : r.status);
+        tr.innerHTML = `
+          <td>${esc((r.started_at || "").replace("T", " ").slice(0, 16))}</td>
+          <td class="niche-cell" style="max-width:420px"><div class="niche-clamp" title="${esc(r.niche || "")}">${esc(r.niche || "")}</div></td>
+          <td><span class="pill ${r.status === "SUCCESS" ? "done" : (r.status === "FAILED" ? "error" : "audit")}">${esc(statusLabel)}</span></td>
+          <td>${r.status === "SUCCESS" ? `<strong>${esc(r.audit_score)}/10</strong>` : "—"}</td>
+          <td>${esc(dur)}</td>
+          <td><div class="action-group">${fileName ? `<button class="btn btn-sm btn-primary" data-open="${esc(fileName)}">Open</button>` : ""}<button class="btn btn-sm" data-progress="${esc(r.run_uuid)}">Details</button></div></td>
+        `;
+        const openBtn = tr.querySelector("[data-open]");
+        if (openBtn) openBtn.onclick = () => switchTab("reports", openBtn.dataset.open);
+        const progressBtn = tr.querySelector("[data-progress]");
+        if (progressBtn) progressBtn.onclick = () => loadSavedProgress(r);
+        tbody.appendChild(tr);
+      });
+    }
+
     async function loadLedger() {
       const res = await fetch("/api/history");
       const data = await res.json();
@@ -979,58 +1624,33 @@
       document.getElementById("kpi-rate").textContent = (s.success_rate ?? 0) + "%";
       document.getElementById("kpi-score").textContent = (s.avg_audit_score ?? 0) + "/10";
       document.getElementById("kpi-tokens").textContent = Number(s.total_tokens ?? 0).toLocaleString();
-
-      const tbody = document.getElementById("ledger-tbody");
-      tbody.innerHTML = "";
-      (data.runs || []).forEach(r => {
-        const tr = document.createElement("tr");
-        const fileName = r.report_path ? r.report_path.split(/[\\/]/).pop() : "";
-        const dur = r.duration_seconds > 0 ? r.duration_seconds.toFixed(1) + "s" : "-";
-        const intended = r.scout_provider || "";
-        const engine = r.search_engine && intended && !r.search_engine.startsWith(intended + "-")
-          ? intended + " → " + r.search_engine : r.search_engine || intended || "-";
-        tr.innerHTML = `
-          <td>${esc(r.id)}</td>
-          <td>${esc((r.started_at || "").replace("T", " ").slice(0, 16))}</td>
-          <td>${esc(r.niche || "")}</td>
-          <td><span class="pill info">${esc((r.workflow_mode || "direct").toUpperCase())}</span></td>
-          <td>${esc(engine)}</td>
-          <td><span class="pill ${r.status === "SUCCESS" ? "done" : (r.status === "FAILED" ? "error" : "audit")}">${esc(r.status)}</span></td>
-          <td>${r.status === "SUCCESS" ? esc(r.audit_score) + "/10" : "-"}</td>
-          <td>${esc(r.queries_successful)}/${esc(r.queries_attempted)}</td>
-          <td>${r.source_total == null ? "-" : `${esc(r.source_matched)}/${esc(r.source_total)}`}</td>
-          <td>${esc(dur)}</td>
-          <td>${r.total_tokens ? Number(r.total_tokens).toLocaleString() : "-"}</td>
-          <td>
-            ${fileName ? `<button class="btn" style="padding:3px 8px;font-size:11px" data-open="${esc(fileName)}">Open</button>` : ""}
-            <button class="btn" style="padding:3px 8px;font-size:11px" data-progress>View log</button>
-          </td>
-        `;
-        const openBtn = tr.querySelector("[data-open]");
-        if (openBtn) {
-          openBtn.onclick = () => switchTab("reports", openBtn.dataset.open);
-        }
-        tr.querySelector("[data-progress]").onclick = () => loadSavedProgress(r);
-        tbody.appendChild(tr);
-      });
+      state.ledgerRuns = data.runs || [];
+      renderLedgerRows();
     }
     document.getElementById("refresh-ledger").onclick = loadLedger;
+    document.getElementById("ledger-filter").oninput = renderLedgerRows;
 
     async function loadSavedProgress(run) {
       const request = ++state.progressRequest;
       const panel = document.getElementById("saved-progress");
+      const meta = document.getElementById("saved-progress-meta");
       const status = document.getElementById("saved-progress-status");
       const feed = document.getElementById("saved-progress-feed");
-      document.getElementById("saved-progress-title").textContent = "Run log · " + run.niche;
+      document.getElementById("saved-progress-title").textContent = "Details · " + (run.niche || "").slice(0, 60);
+      const engine = run.search_engine || run.scout_provider || "—";
+      const sources = run.source_total == null ? "—" : `${run.source_matched}/${run.source_total}`;
+      const tokens = run.total_tokens ? Number(run.total_tokens).toLocaleString() : "—";
+      meta.innerHTML = `<span>Engine: <strong>${esc(engine)}</strong></span><span>Queries: <strong>${esc(run.queries_successful)}/${esc(run.queries_attempted)}</strong></span><span>Verified Sources: <strong>${esc(sources)}</strong></span><span>Tokens: <strong>${esc(tokens)}</strong></span>`;
+      meta.hidden = false;
       panel.hidden = false;
       feed.hidden = true;
       feed.replaceChildren();
-      status.textContent = "Loading run log…";
-      panel.scrollIntoView({block: "nearest"});
+      status.textContent = "Loading activity log…";
+      panel.scrollIntoView({ block: "nearest" });
       try {
-        const response = await fetch("/api/run/progress?" + new URLSearchParams({run_uuid: run.run_uuid}));
+        const response = await fetch("/api/run/progress?" + new URLSearchParams({ run_uuid: run.run_uuid }));
         if (!response.ok) throw new Error("Could not load the run log.");
-        const {events} = await response.json();
+        const { events } = await response.json();
         if (request !== state.progressRequest) return;
         status.textContent = events.length ? "" : "No events were recorded for this run.";
         feed.hidden = !events.length;
@@ -1041,24 +1661,10 @@
       }
     }
 
-    async function loadDoctor() {
-      const request = ++state.doctorRequest;
-      const summary = document.getElementById("doctor-summary");
-      summary.textContent = "Checking Direct LLM & search engines…";
-      let data;
-      try {
-        const response = await fetch("/api/doctor");
-        data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Diagnostics request failed");
-      } catch (error) {
-        if (request === state.doctorRequest) summary.textContent = error.message;
-        return;
-      }
-      if (request !== state.doctorRequest) return;
-
-      summary.textContent =
-        `LLM: ${(data.llm_provider || "direct").toUpperCase()} · Search: ${(data.search_engine || "auto").toUpperCase()} · ${data.all_passed ? "Ready" : "Action needed"}`;
-
+    /* Diagnostics & Quick Configuration */
+    function renderDoctorData(data) {
+      document.getElementById("doctor-summary").textContent =
+        `LLM: ${(data.llm_provider || "direct").toUpperCase()} · Search: ${(data.search_engine || "auto").toUpperCase()} · ${data.all_passed ? "All systems ready" : "Action needed"}`;
       const grid = document.getElementById("doctor-grid");
       grid.innerHTML = "";
       (data.checks || []).forEach(c => {
@@ -1068,13 +1674,83 @@
         card.innerHTML = `<div class="doc-card-head"><span>${esc(c.name)}</span><span class="pill ${cls}">${esc((c.level || "ok").toUpperCase())}</span></div><div style="font-size:12px;color:var(--muted)">${esc(c.detail)}</div>`;
         grid.appendChild(card);
       });
-
       const recs = document.getElementById("doctor-recs");
       recs.innerHTML = (data.recommendations || []).length
-        ? "<div class='doc-card'><strong>Recommendations:</strong><ul>" + data.recommendations.map(r => `<li>${esc(r)}</li>`).join("") + "</ul></div>"
+        ? "<div class='doc-card'><strong>Recommendations:</strong><ul style='margin:6px 0 0;padding-left:18px'>" + data.recommendations.map(r => `<li>${esc(r)}</li>`).join("") + "</ul></div>"
         : "";
     }
-    document.getElementById("rerun-doctor").onclick = () => loadDoctor();
+
+    async function loadDoctor() {
+      const request = ++state.doctorRequest;
+      const summary = document.getElementById("doctor-summary");
+      summary.textContent = "Checking Direct LLM & search engines…";
+      try {
+        const response = await fetch("/api/doctor");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Diagnostics request failed");
+        if (request !== state.doctorRequest) return;
+        renderDoctorData(data);
+      } catch (error) {
+        if (request === state.doctorRequest) summary.textContent = error.message;
+      }
+    }
+    document.getElementById("rerun-doctor").onclick = loadDoctor;
+
+    document.getElementById("s-provider").onchange = () => {
+      const preset = PROVIDER_DEFAULTS[document.getElementById("s-provider").value];
+      if (!preset) return;
+      document.getElementById("s-llm-key-label").textContent = preset.keyEnv;
+      document.getElementById("s-scout-model").value = preset.scout;
+      document.getElementById("s-analyst-model").value = preset.analyst;
+      document.getElementById("s-critic-model").value = preset.critic;
+    };
+
+    document.getElementById("settings-form").onsubmit = async event => {
+      event.preventDefault();
+      const btn = document.getElementById("save-settings-btn");
+      const msg = document.getElementById("settings-msg");
+      const err = document.getElementById("settings-err");
+      msg.hidden = true;
+      err.hidden = true;
+      btn.disabled = true;
+      btn.textContent = "Saving…";
+      try {
+        const payload = {
+          llm_provider: document.getElementById("s-provider").value,
+          search_engine: document.getElementById("s-engine").value,
+          scout_model: document.getElementById("s-scout-model").value.trim(),
+          analyst_model: document.getElementById("s-analyst-model").value.trim(),
+          critic_model: document.getElementById("s-critic-model").value.trim(),
+          llm_api_key: document.getElementById("s-llm-key").value.trim(),
+          exa_api_key: document.getElementById("s-exa-key").value.trim(),
+          tavily_api_key: document.getElementById("s-tavily-key").value.trim(),
+        };
+        const res = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Could not save settings.");
+        document.getElementById("s-llm-key").value = "";
+        document.getElementById("s-exa-key").value = "";
+        document.getElementById("s-tavily-key").value = "";
+        renderReadiness(data.config);
+        engineSelect.value = data.config.search.configured_engine || "auto";
+        updateOptions();
+        renderDoctorData(data.diagnostics);
+        msg.textContent = data.saved_keys?.length
+          ? `Saved config and updated keys (${data.saved_keys.join(", ")}) in .env.`
+          : "Saved model and engine configuration.";
+        msg.hidden = false;
+      } catch (e) {
+        err.textContent = e.message;
+        err.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save & Re-check";
+      }
+    };
 
     async function init() {
       const cfgRes = await fetch("/api/config");
@@ -1086,6 +1762,8 @@
       document.getElementById("f-platform").value = cfg.market.platform || "x";
       engineSelect.value = cfg.search.configured_engine || "auto";
       updateOptions();
+      renderReadiness(cfg);
+      loadSidebarReports();
       refreshRunStatus();
       connectSSE();
     }

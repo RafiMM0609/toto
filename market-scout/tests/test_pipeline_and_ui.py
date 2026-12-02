@@ -282,6 +282,10 @@ class TestWebUIServer(unittest.TestCase):
                     self.assertIn("Market Scout", html)
                     self.assertIn('id="launch-form"', html)
                     self.assertIn('id="f-engine"', html)
+                    self.assertIn('id="readiness-card"', html)
+                    self.assertIn('id="report-jump-bar"', html)
+                    self.assertIn('id="ledger-filter"', html)
+                    self.assertIn('id="settings-form"', html)
 
                 with urllib.request.urlopen(f"{base}/api/config") as r:
                     self.assertEqual(r.status, 200)
@@ -324,6 +328,129 @@ class TestWebUIServer(unittest.TestCase):
             finally:
                 server.shutdown()
                 server.server_close()
+
+    def test_settings_api_persists_without_leaking_secrets_and_enforces_guards(self) -> None:
+        env_keys = ("OPENCODE_API_KEY", "OPENROUTER_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY")
+        prev_env = {k: os.environ.get(k) for k in env_keys}
+        with tempfile.TemporaryDirectory() as tmp:
+            reports_dir = Path(tmp) / "reports"
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            cfg_file = Path(tmp) / "config.yaml"
+            env_file = Path(tmp) / ".env"
+            cfg_file.write_text(
+                f"llm:\n  provider: opencode-go\n  api_key_env: OPENCODE_API_KEY\n"
+                f"search:\n  engine: auto\n"
+                f"output:\n  reports_dir: '{reports_dir}'\n",
+                encoding="utf-8",
+            )
+            server = MarketScoutWebServer(
+                ("127.0.0.1", 0),
+                config_path=str(cfg_file),
+                env_path=env_file,
+            )
+            port = server.server_address[1]
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+
+            try:
+                base = f"http://127.0.0.1:{port}"
+                payload = json.dumps({
+                    "llm_provider": "openrouter",
+                    "scout_model": "deepseek/deepseek-chat",
+                    "analyst_model": "anthropic/claude-3.5-sonnet",
+                    "critic_model": "openai/gpt-4o-mini",
+                    "search_engine": "exa+tavily",
+                    "llm_api_key": "sk-or-test-secret-value-123",
+                    "exa_api_key": "exa-test-secret-value-456",
+                    "tavily_api_key": "tvly-test-secret-value-789",
+                }).encode("utf-8")
+
+                req = urllib.request.Request(
+                    f"{base}/api/settings",
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req) as r:
+                    self.assertEqual(r.status, 200)
+                    raw = r.read().decode("utf-8")
+
+                for secret in ("sk-or-test-secret-value-123", "exa-test-secret-value-456", "tvly-test-secret-value-789"):
+                    self.assertNotIn(secret, raw)
+
+                body = json.loads(raw)
+                self.assertEqual(
+                    body["saved_keys"],
+                    ["EXA_API_KEY", "OPENROUTER_API_KEY", "TAVILY_API_KEY"],
+                )
+                self.assertEqual(body["config"]["llm"]["provider"], "openrouter")
+                self.assertEqual(body["config"]["llm"]["scout_model"], "deepseek/deepseek-chat")
+                self.assertEqual(body["config"]["llm"]["analyst_model"], "anthropic/claude-3.5-sonnet")
+                self.assertEqual(body["config"]["llm"]["critic_model"], "openai/gpt-4o-mini")
+                self.assertTrue(body["config"]["llm"]["has_api_key"])
+                self.assertTrue(body["config"]["search"]["has_exa_key"])
+                self.assertTrue(body["config"]["search"]["has_tavily_key"])
+                self.assertEqual(body["config"]["search"]["configured_engine"], "exa+tavily")
+                self.assertIn("checks", body["diagnostics"])
+
+                self.assertTrue(env_file.is_file())
+                if os.name == "posix":
+                    self.assertEqual(env_file.stat().st_mode & 0o777, 0o600)
+                env_text = env_file.read_text(encoding="utf-8")
+                self.assertIn("OPENROUTER_API_KEY=sk-or-test-secret-value-123", env_text)
+                self.assertIn("EXA_API_KEY=exa-test-secret-value-456", env_text)
+                self.assertIn("TAVILY_API_KEY=tvly-test-secret-value-789", env_text)
+
+                reloaded = load_config(str(cfg_file))
+                self.assertEqual(reloaded.llm.provider, "openrouter")
+                self.assertEqual(reloaded.llm.get_model_for_agent("analyst"), "anthropic/claude-3.5-sonnet")
+                self.assertEqual(reloaded.search.engine, "exa+tavily")
+
+                # Reject non-JSON content type
+                bad_ct = urllib.request.Request(
+                    f"{base}/api/settings",
+                    data=b"{}",
+                    headers={"Content-Type": "text/plain"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bad_ct)
+                self.assertEqual(ctx.exception.code, 415)
+
+                # Reject cross-origin requests
+                bad_origin = urllib.request.Request(
+                    f"{base}/api/settings",
+                    data=b'{"search_engine":"auto"}',
+                    headers={"Content-Type": "application/json", "Origin": "https://evil.example"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bad_origin)
+                self.assertEqual(ctx.exception.code, 403)
+
+                # Reject invalid provider / engine
+                for bad_payload in (
+                    {"llm_provider": "unknown-provider"},
+                    {"search_engine": "bing"},
+                    {"hoster_base_url": "ftp://invalid.example"},
+                ):
+                    bad_req = urllib.request.Request(
+                        f"{base}/api/settings",
+                        data=json.dumps(bad_payload).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as ctx:
+                        urllib.request.urlopen(bad_req)
+                    self.assertEqual(ctx.exception.code, 400)
+            finally:
+                server.shutdown()
+                server.server_close()
+                for k, v in prev_env.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
 
 
 if __name__ == "__main__":
