@@ -106,6 +106,8 @@ class MarketScoutPipeline:
                 "timestamp": datetime.now().isoformat(),
                 "data": data or {},
             }
+            if ev_type == "provider_progress":
+                self.ledger.log_provider_progress(run_uuid, payload)
             if dashboard is not None:
                 dashboard.handle_event(payload)
             if event_callback is not None:
@@ -141,6 +143,10 @@ class MarketScoutPipeline:
         completion_data: Optional[Dict[str, Any]] = None
         error_data: Optional[Dict[str, Any]] = None
 
+        def provider_progress(event: Dict[str, Any]) -> None:
+            emit("provider_progress", stage=active_stage, message=event["message"], data=event["data"])
+
+        self.acp_client.progress_callback = provider_progress
         try:
             # Step 1: Scout Deep Intelligence Gathering (OpenCode ACP or SearchTool)
             scout_engine_label = (
@@ -345,6 +351,7 @@ class MarketScoutPipeline:
             emit("pipeline_error", stage=active_stage, message=str(e), data=error_data)
             raise e
         finally:
+            self.acp_client.progress_callback = None
             if dashboard is not None:
                 dashboard.stop()
                 if completion_data is not None:

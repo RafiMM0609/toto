@@ -1,5 +1,6 @@
 """Enterprise SQLite Audit Ledger recording historical execution runs, scores, and telemetry."""
 
+import json
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -70,7 +71,35 @@ class ResearchLedger:
                 if col_name not in existing_cols:
                     conn.execute(ddl)
 
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS provider_progress (
+                    id INTEGER PRIMARY KEY,
+                    run_uuid TEXT NOT NULL REFERENCES research_runs(run_uuid),
+                    timestamp TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    data TEXT NOT NULL
+                )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS provider_progress_by_run ON provider_progress(run_uuid, id)")
             conn.commit()
+
+    def log_provider_progress(self, run_uuid: str, event: Dict[str, Any]) -> None:
+        with self._get_connection() as conn:
+            conn.execute("""
+                INSERT INTO provider_progress (run_uuid, timestamp, stage, message, data)
+                VALUES (?, ?, ?, ?, ?)
+            """, (run_uuid, event["timestamp"], event["stage"], event["message"], json.dumps(event["data"])))
+
+    def get_provider_progress(self, run_uuid: str) -> Optional[List[Dict[str, Any]]]:
+        with self._get_connection() as conn:
+            if conn.execute("SELECT 1 FROM research_runs WHERE run_uuid = ?", (run_uuid,)).fetchone() is None:
+                return None
+            rows = conn.execute("""
+                SELECT timestamp, stage, message, data
+                FROM provider_progress WHERE run_uuid = ? ORDER BY id
+            """, (run_uuid,))
+            return [{**dict(row), "type": "provider_progress", "data": json.loads(row["data"])} for row in rows]
 
     def log_start(self, run_uuid: str, niche: str, workflow_mode: str = "hybrid", scout_provider: Optional[str] = None) -> None:
         """Log initiation of a research cycle."""

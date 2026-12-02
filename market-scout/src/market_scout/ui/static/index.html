@@ -505,6 +505,11 @@
           </table>
         </div>
       </div>
+      <section class="run-panel" id="saved-progress" aria-labelledby="saved-progress-title" hidden>
+        <h2 id="saved-progress-title">Provider log</h2>
+        <p id="saved-progress-status" class="subtle" role="status"></p>
+        <div id="saved-progress-feed" class="feed" hidden></div>
+      </section>
     </section>
 
     <!-- Diagnostics -->
@@ -537,6 +542,7 @@
       latestReportFilename: "",
       sse: null,
       doctorRequest: 0,
+      progressRequest: 0,
     };
     const providerSelect = document.getElementById("f-scout-provider");
     const modelInput = document.getElementById("f-acp-model");
@@ -698,14 +704,28 @@
       if (t === "stage_start") return ["stage", "STAGE"];
       if (t === "stage_complete") return ["done", "DONE"];
       if (t === "audit_result") return ["audit", "AUDIT"];
+      if (t === "provider_progress") return ev.data?.phase === "timeout" ? ["warn", "TIMEOUT"] : ["info", "PROVIDER"];
       if (t === "warning") return ["warn", "WARN"];
       if (t === "pipeline_error") return ["error", "ERROR"];
       return ["info", t || "INFO"];
     }
 
-    function appendFeedEvent(ev) {
+    function providerMessage(ev) {
+      const data = ev.data;
+      const details = [stages[ev.stage]?.[0], data.provider, data.transport?.toUpperCase()];
+      if (data.phase === "session_ready" || data.phase === "model_selected") {
+        details.push(data.model || "Model not reported");
+      }
+      details.push(ev.message, `${data.elapsed_seconds}s elapsed`);
+      if (data.phase === "timeout") {
+        if (data.operation) details.push(data.operation + (data.request_id == null ? "" : ` #${data.request_id}`));
+        details.push(`${data.idle_seconds}s since last activity`);
+      }
+      return details.filter(Boolean).join(" · ");
+    }
+
+    function appendFeedEvent(ev, feed = document.getElementById("live-feed")) {
       if (ev.type === "stream_chunk") return;
-      const feed = document.getElementById("live-feed");
       const row = document.createElement("div");
       row.className = "feed-row";
       const ts = ev.timestamp ? ev.timestamp.slice(11, 19) : new Date().toTimeString().slice(0, 8);
@@ -717,7 +737,7 @@
       pill.className = "pill " + cls;
       pill.textContent = label;
       const msg = document.createElement("span");
-      msg.textContent = ev.message || "";
+      msg.textContent = ev.type === "provider_progress" ? providerMessage(ev) : ev.message || "";
       row.append(tsSpan, pill, msg);
       feed.appendChild(row);
       feed.scrollTop = feed.scrollHeight;
@@ -763,7 +783,14 @@
       if (status === "idle") return;
 
       const activeStage = Object.entries(snap.stages || {}).find(([, step]) => ["RUNNING", "REVISING"].includes(step.status));
-      const progress = activeStage ? stages[activeStage[0]]?.[1] : "";
+      let progress = activeStage ? stages[activeStage[0]]?.[1] : "";
+      if (activeStage?.[0] === "scout") {
+        const last = snap.events?.findLast(event => event.stage === "scout" &&
+          (event.type === "provider_progress" || (event.type === "warning" && event.data?.fallback_to)));
+        if (last?.type === "provider_progress" && !["timeout", "session_failed"].includes(last.data.phase)) {
+          progress = last.data.active_tools ? "Searching the web" : "Waiting for provider response";
+        }
+      }
       const line = document.getElementById("run-line");
       const label = status === "failed" ? "Research stopped" : status === "completed" ? "Report ready" : progress || "Research in progress";
       line.dataset.status = status;
@@ -811,7 +838,7 @@
 
       const feed = document.getElementById("live-feed");
       feed.replaceChildren();
-      (snap.events || []).forEach(appendFeedEvent);
+      (snap.events || []).forEach(event => appendFeedEvent(event));
     }
 
     function refreshRunStatus() {
@@ -829,7 +856,7 @@
             applySnapshot(msg.snapshot);
           } else {
             appendFeedEvent(msg);
-            if (["stage_start","stage_complete","audit_result","pipeline_complete","pipeline_error"].includes(msg.type)) {
+            if (["pipeline_start","stage_start","stage_complete","audit_result","provider_progress","warning","pipeline_complete","pipeline_error"].includes(msg.type)) {
               refreshRunStatus();
             }
           }
@@ -989,16 +1016,45 @@
           <td>${r.source_total == null ? "-" : `${esc(r.source_matched)}/${esc(r.source_total)}`}</td>
           <td>${esc(dur)}</td>
           <td>${r.total_tokens ? Number(r.total_tokens).toLocaleString() : "-"}</td>
-          <td>${fileName ? `<button class="btn" style="padding:3px 8px;font-size:11px" data-open="${esc(fileName)}">Open</button>` : "-"}</td>
+          <td>
+            ${fileName ? `<button class="btn" style="padding:3px 8px;font-size:11px" data-open="${esc(fileName)}">Open</button>` : ""}
+            <button class="btn" style="padding:3px 8px;font-size:11px" data-progress>View log</button>
+          </td>
         `;
         const openBtn = tr.querySelector("[data-open]");
         if (openBtn) {
           openBtn.onclick = () => switchTab("reports", openBtn.dataset.open);
         }
+        tr.querySelector("[data-progress]").onclick = () => loadSavedProgress(r);
         tbody.appendChild(tr);
       });
     }
     document.getElementById("refresh-ledger").onclick = loadLedger;
+
+    async function loadSavedProgress(run) {
+      const request = ++state.progressRequest;
+      const panel = document.getElementById("saved-progress");
+      const status = document.getElementById("saved-progress-status");
+      const feed = document.getElementById("saved-progress-feed");
+      document.getElementById("saved-progress-title").textContent = "Provider log · " + run.niche;
+      panel.hidden = false;
+      feed.hidden = true;
+      feed.replaceChildren();
+      status.textContent = "Loading provider log…";
+      panel.scrollIntoView({block: "nearest"});
+      try {
+        const response = await fetch("/api/run/progress?" + new URLSearchParams({run_uuid: run.run_uuid}));
+        if (!response.ok) throw new Error("Could not load the provider log.");
+        const {events} = await response.json();
+        if (request !== state.progressRequest) return;
+        status.textContent = events.length ? "" : "No provider events were recorded for this run.";
+        feed.hidden = !events.length;
+        events.forEach(event => appendFeedEvent(event, feed));
+        feed.scrollTop = 0;
+      } catch (error) {
+        if (request === state.progressRequest) status.textContent = error.message;
+      }
+    }
 
     function showProviders(providers, selected) {
       if (!providers || !providers.length) return;

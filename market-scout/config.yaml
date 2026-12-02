@@ -74,6 +74,7 @@ acp:
   effort: null
   enable_exa: true
   timeout_seconds: 240
+  scout_timeout_seconds: 480
   max_tool_calls: 18
   allowed_tools: ["websearch", "webfetch"]
   fallback_to_search_tool: true

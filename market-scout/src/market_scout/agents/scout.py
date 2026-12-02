@@ -283,6 +283,7 @@ Include the real tool name. The Validator will independently retrieve these sour
             prompt=acp_prompt,
             allow_web_tools=True,
             model=self.acp_cfg.get_model_for_role("scout"),
+            timeout_seconds=self.acp_cfg.scout_timeout_seconds,
             event_callback=forward_event,
         )
 

@@ -37,6 +37,8 @@ uv run market-scout ui
 
 Open `http://127.0.0.1:8765`. Enter a research target and region, then select **Start research**. Use **Research options** to change providers or workflows and **Run details** to inspect progress and errors. To stop the dashboard, press `Ctrl+C` in the terminal where you started it. Run the same command to restart it.
 
+Scout web research uses `acp.scout_timeout_seconds` (480 seconds by default). Other provider calls use `acp.timeout_seconds`. **Run history → View log** shows recorded ACP or Codex CLI progress after a restart. The log includes session milestones, reported models, tool statuses, and timeout timing. It stores metadata without prompts, queries, or response bodies.
+
 If a standalone Codex adapter test prints `Terminated` after you stop it, that message refers to the test process. Stop the dashboard from its own terminal if it is running separately.
 
 ## Workflow

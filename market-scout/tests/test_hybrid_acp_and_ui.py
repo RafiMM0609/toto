@@ -11,6 +11,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -77,6 +78,8 @@ for line in sys.stdin:
     elif method == "session/set_config_option":
         send({"jsonrpc": "2.0", "id": req_id, "result": {"configOptions": []}})
     elif method == "session/prompt":
+        if mode_arg == "timeout":
+            continue
         if mode_arg == "error":
             send({"jsonrpc": "2.0", "id": req_id, "error": {"code": -32603, "message": "Simulated credential error"}})
             continue
@@ -291,6 +294,8 @@ class TestOpenCodeACPClient(unittest.TestCase):
             cfg = ACPConfig(command=sys.executable, args=[str(script), "normal"], max_tool_calls=2, timeout_seconds=15)
             client = OpenCodeACPClient(cfg)
             events = []
+            progress = []
+            client.progress_callback = progress.append
             res = client.run_prompt("Research competitors", allow_web_tools=True, model="opencode/fake-pro", event_callback=events.append)
 
             self.assertIn("p1=True;p2_rejected=True;p3=True", res.text)
@@ -299,6 +304,12 @@ class TestOpenCodeACPClient(unittest.TestCase):
             self.assertEqual(res.usage.get("used"), 1200)
             self.assertTrue(any(ev["type"] == "tool_call" for ev in events))
             self.assertTrue(any(ev["type"] == "warning" and "bash" in ev["message"].lower() for ev in events))
+            phases = [event["data"]["phase"] for event in progress]
+            self.assertEqual(phases.count("response_started"), 1)
+            self.assertEqual(phases[-1], "response_completed")
+            self.assertIn("opencode/fake-pro", json.dumps(progress))
+            for private in ("Research competitors", "cursor complaints", "Verified findings", "thinking..."):
+                self.assertNotIn(private, json.dumps(progress))
 
             # Capped run with max_tool_calls=1 (tc1 allowed, tc3 capped)
             cfg_cap = ACPConfig(command=sys.executable, args=[str(script), "normal"], max_tool_calls=1, timeout_seconds=15)
@@ -319,6 +330,18 @@ class TestOpenCodeACPClient(unittest.TestCase):
             err_cfg = ACPConfig(command=sys.executable, args=[str(script), "error"], timeout_seconds=10)
             with self.assertRaises(ACPError):
                 OpenCodeACPClient(err_cfg).run_prompt("Fail please")
+
+            timed_out = OpenCodeACPClient(ACPConfig(command=sys.executable, args=[str(script), "timeout"]))
+            timeout_progress = []
+            timed_out.progress_callback = timeout_progress.append
+            with self.assertRaisesRegex(ACPError, "timed out"):
+                timed_out.run_prompt("Private prompt", timeout_seconds=1)
+            timeout = next(ev["data"] for ev in timeout_progress if ev["data"]["phase"] == "timeout")
+            self.assertEqual(timeout["operation"], "session/prompt")
+            self.assertEqual(timeout["request_id"], 3)
+            self.assertEqual(timeout["timeout_seconds"], 1)
+            self.assertGreater(timeout["idle_seconds"], 0)
+            self.assertNotIn("Private prompt", json.dumps(timeout_progress))
 
     def test_real_opencode_acp_probe(self) -> None:
         if not shutil.which("opencode"):
@@ -355,6 +378,7 @@ class TestHybridAgentsAndPipeline(unittest.TestCase):
         self.assertEqual(meta["engine_used"], "opencode-acp")
         self.assertEqual(meta["websearch_calls"], 1)
         self.assertEqual(meta["webfetch_calls"], 1)
+        self.assertEqual(acp_client.run_prompt.call_args.kwargs["timeout_seconds"], 480.0)
         self.assertTrue(meta["is_live_data"])
         self.assertIn("DATA INTEGRITY STATUS (OpenCode ACP Live Web Research)", packet)
 
@@ -389,7 +413,15 @@ class TestHybridAgentsAndPipeline(unittest.TestCase):
             config = AppConfig(output=OutputConfig(reports_dir=directory))
             pipeline = MarketScoutPipeline(config)
             manager = RunManager()
-            with patch.object(pipeline.scout, "run", side_effect=ACPError("Scout timed out.")):
+            def fail_scout(**kwargs):
+                pipeline.acp_client.progress_callback({
+                    "type": "provider_progress",
+                    "message": "Provider timed out",
+                    "data": {"phase": "timeout", "operation": "session/prompt"},
+                })
+                raise ACPError("Scout timed out.")
+
+            with patch.object(pipeline.scout, "run", side_effect=fail_scout):
                 with self.assertRaisesRegex(ACPError, "Scout timed out"):
                     pipeline.run(event_callback=manager.on_event, quiet_console=True)
 
@@ -399,6 +431,12 @@ class TestHybridAgentsAndPipeline(unittest.TestCase):
             self.assertEqual(snapshot["stages"]["scout"]["detail"], "Scout timed out.")
             self.assertIsNotNone(snapshot["stages"]["scout"]["elapsed"])
             self.assertEqual(snapshot["events"][-1]["stage"], "scout")
+            ledger = ResearchLedger(reports_dir=Path(directory))
+            run_uuid = ledger.get_recent_runs()[0]["run_uuid"]
+            saved = ledger.get_provider_progress(run_uuid)
+            self.assertEqual(saved[0]["stage"], "scout")
+            self.assertEqual(saved[0]["data"]["phase"], "timeout")
+            self.assertIsNone(pipeline.acp_client.progress_callback)
 
     def test_critic_json_extraction_and_retry(self) -> None:
         llm_client = MagicMock()
@@ -545,6 +583,17 @@ class TestSourceValidation(unittest.TestCase):
 
 
 class TestWebUIServer(unittest.TestCase):
+    def test_stream_cursor_continues_after_event_retention_limit(self) -> None:
+        manager = RunManager()
+        for number in range(400):
+            manager.on_event({"type": "log", "message": str(number)})
+        cursor = manager.snapshot()["events_count"]
+        manager.on_event({"type": "stream_chunk", "message": "Private answer body"})
+        manager.on_event({"type": "provider_progress", "message": "New provider event"})
+        events, new_cursor, _ = manager.wait_next_events(cursor, timeout=0)
+        self.assertEqual(new_cursor, cursor + 1)
+        self.assertEqual([event["message"] for event in events], ["New provider event"])
+
     def test_web_ui_endpoints_and_path_traversal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             reports_dir = Path(tmp) / "reports"
@@ -619,6 +668,17 @@ class TestWebUIServer(unittest.TestCase):
                     hist = json.loads(r.read().decode("utf-8"))
                     self.assertIn("stats", hist)
                     self.assertIn("runs", hist)
+                ledger = ResearchLedger(reports_dir=reports_dir)
+                run_uuid = str(uuid.uuid4())
+                ledger.log_start(run_uuid, "Old run")
+                with urllib.request.urlopen(f"{base}/api/run/progress?run_uuid={run_uuid}") as r:
+                    self.assertEqual(json.load(r), {"events": []})
+                ledger.log_provider_progress(run_uuid, {
+                    "timestamp": "2026-12-02T12:00:00", "stage": "scout",
+                    "message": "Provider session ready", "data": {"phase": "session_ready"},
+                })
+                with urllib.request.urlopen(f"{base}/api/run/progress?run_uuid={run_uuid}") as r:
+                    self.assertEqual(json.load(r)["events"][0]["data"]["phase"], "session_ready")
 
                 with urllib.request.urlopen(f"{base}/api/reports") as r:
                     self.assertEqual(r.status, 200)

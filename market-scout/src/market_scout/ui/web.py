@@ -44,6 +44,7 @@ class RunManager:
         self.source_summary: Dict[str, Any] = {}
         self.started_at: str = ""
         self.events: List[Dict[str, Any]] = []
+        self._event_offset = 0
         self.stages: Dict[str, Dict[str, Any]] = self._fresh_stages()
         self.audit_score: Optional[int] = None
         self.revisions_count: int = 0
@@ -69,6 +70,7 @@ class RunManager:
             self.scout_provider = run_config.acp.get_provider_label() if run_config.acp.uses_acp_for("scout") else "Direct search"
             self.source_summary = {}
             self.started_at = datetime.now().isoformat()
+            self._event_offset += len(self.events)
             self.events = []
             self.stages = self._fresh_stages()
             self.audit_score = None
@@ -104,6 +106,8 @@ class RunManager:
                     self._cond.notify_all()
 
     def on_event(self, event: Dict[str, Any]) -> None:
+        if event.get("type") == "stream_chunk":
+            return
         with self._lock:
             ev_type = event.get("type", "log")
             stage = event.get("stage", "")
@@ -148,6 +152,7 @@ class RunManager:
 
             self.events.append(event)
             if len(self.events) > 400:
+                self._event_offset += len(self.events) - 400
                 self.events = self.events[-400:]
             self._cond.notify_all()
 
@@ -177,16 +182,16 @@ class RunManager:
                 "revisions_count": self.revisions_count,
                 "last_result": self.last_result,
                 "last_error": self.last_error,
-                "events_count": len(self.events),
+                "events_count": self._event_offset + len(self.events),
                 "events": list(self.events[-150:]),
             }
 
     def wait_next_events(self, cursor: int, timeout: float = 10.0) -> tuple[List[Dict[str, Any]], int, str]:
         with self._lock:
-            if cursor >= len(self.events) and self.status == "running":
+            if cursor >= self._event_offset + len(self.events) and self.status == "running":
                 self._cond.wait(timeout=timeout)
-            batch = self.events[cursor:]
-            return batch, len(self.events), self.status
+            batch = self.events[max(0, cursor - self._event_offset):]
+            return batch, self._event_offset + len(self.events), self.status
 
 
 def _sanitize_config(cfg: AppConfig) -> Dict[str, Any]:
@@ -408,6 +413,22 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/api/run/progress":
+            run_uuid = parse_qs(parsed.query).get("run_uuid", [""])[0]
+            try:
+                run_uuid = str(uuid.UUID(run_uuid))
+            except ValueError:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "A valid run UUID is required."})
+                return
+            cfg = server.current_config()
+            ledger = ResearchLedger(reports_dir=Path(cfg.output.reports_dir))
+            events = ledger.get_provider_progress(run_uuid)
+            if events is None:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Research run not found."})
+                return
+            self._send_json(HTTPStatus.OK, {"events": events})
+            return
+
         if path == "/api/reports":
             cfg = server.current_config()
             reports_dir = Path(cfg.output.reports_dir)
@@ -458,7 +479,7 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
                 while True:
                     batch, new_cursor, status = server.run_manager.wait_next_events(cursor, timeout=10.0)
                     if batch:
-                        for idx, ev in enumerate(batch, start=cursor):
+                        for idx, ev in enumerate(batch, start=new_cursor - len(batch)):
                             line = f"id: {idx}\ndata: {json.dumps(ev)}\n\n"
                             self.wfile.write(line.encode("utf-8"))
                         self.wfile.flush()

@@ -168,6 +168,7 @@ class ACPConfig(BaseModel):
     effort: Optional[str] = None
     enable_exa: bool = True
     timeout_seconds: float = 240.0
+    scout_timeout_seconds: float = Field(default=480.0, gt=0)
     max_tool_calls: int = 18
     allowed_tools: List[str] = Field(default_factory=lambda: ["websearch", "webfetch"])
     fallback_to_search_tool: bool = True

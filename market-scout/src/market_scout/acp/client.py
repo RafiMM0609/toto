@@ -17,6 +17,7 @@ from typing import Any, Callable, Deque, Dict, List, Optional
 
 from ..config import ACP_PROVIDERS, ACPConfig
 from .discovery import executable_directories, resolve_executable
+from .progress import ProviderProgress
 
 
 class ACPError(RuntimeError):
@@ -100,6 +101,7 @@ class OpenCodeACPClient:
     def __init__(self, acp_cfg: ACPConfig):
         self.acp_cfg = acp_cfg
         self._directories = executable_directories()
+        self.progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None
 
     def discover(self) -> ScoutExecutable | None:
         command = self.acp_cfg.get_effective_command()
@@ -379,12 +381,15 @@ class OpenCodeACPClient:
         usage_box: Dict[str, Any],
         event_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
         session_id: str = "",
+        progress: ProviderProgress | None = None,
     ) -> Dict[str, Any]:
         last_stream_emit = 0.0
 
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
+                if progress:
+                    progress.timed_out()
                 if session_id:
                     try:
                         self._send_json(
@@ -428,6 +433,10 @@ class OpenCodeACPClient:
                 msg = json.loads(raw_line)
             except json.JSONDecodeError:
                 continue
+            if not isinstance(msg, dict):
+                continue
+            if progress:
+                progress.activity()
 
             # Server -> Client permission request
             if msg.get("method") == "session/request_permission" and "id" in msg:
@@ -478,6 +487,8 @@ class OpenCodeACPClient:
                     chunk = self._extract_text(update.get("content"))
                     if chunk:
                         text_chunks.append(chunk)
+                        if progress and progress.operation == "session/prompt":
+                            progress.first_response()
                         now = time.monotonic()
                         if event_callback and (now - last_stream_emit >= 0.35):
                             last_stream_emit = now
@@ -519,6 +530,8 @@ class OpenCodeACPClient:
                         output_preview=out_preview,
                     )
                     tool_calls_map[tc_id] = record
+                    if progress:
+                        progress.tool(tc_id, tc_kind, status)
 
                     web_calls = sum(call.kind in {"search", "fetch"} for call in tool_calls_map.values())
                     if web_calls > max(1, self.acp_cfg.max_tool_calls):
@@ -650,9 +663,12 @@ class OpenCodeACPClient:
         self, executable: ScoutExecutable, prompt: str, allow_web_tools: bool,
         model: Optional[str], effort: Optional[str], timeout: float,
         notify: Optional[Callable[[Dict[str, Any]], None]],
+        progress: ProviderProgress,
     ) -> ACPResult:
         """Use the installed Codex CLI when a separate ACP adapter is unavailable."""
-        start = time.monotonic()
+        start = progress.started
+        progress.request("codex exec")
+        progress.record("session_start", "Starting provider session", timeout_seconds=timeout)
         args = [
             "-a", "never", "-s", "read-only", "--disable", "shell_tool",
             "-c", "web_search=live" if allow_web_tools else "web_search=disabled",
@@ -688,8 +704,10 @@ class OpenCodeACPClient:
                     try:
                         category, line = events.get(timeout=max(0.01, start + timeout - time.monotonic()))
                     except queue.Empty:
+                        progress.timed_out()
                         raise ACPError("Codex CLI prompt timed out.") from None
                     if time.monotonic() > start + timeout:
+                        progress.timed_out()
                         raise ACPError("Codex CLI prompt timed out.")
                     if category == "eof":
                         break
@@ -699,19 +717,30 @@ class OpenCodeACPClient:
                         event = json.loads(line)
                     except ValueError:
                         continue
+                    if not isinstance(event, dict):
+                        continue
+                    progress.activity()
                     kind = event.get("type")
                     item = event.get("item") or {}
                     if kind == "thread.started":
                         result.session_id = event.get("thread_id") or ""
+                        progress.set_model(event.get("model") or model)
+                        progress.record("session_ready", "Provider session ready")
+                    elif kind == "turn.started":
+                        progress.set_model(event.get("model"))
+                        progress.record("prompt_started", "Provider is processing the request")
                     elif kind == "turn.completed":
                         result.usage = event.get("usage") or {}
                         completed = True
+                        progress.record("response_completed", "Provider response completed")
                     elif kind in {"turn.failed", "error"}:
                         details = event.get("error")
                         message = details.get("message") if isinstance(details, dict) else details
                         error = str(message or event.get("message") or "turn failed")
                     elif kind == "item.completed" and item.get("type") == "agent_message":
                         result.text = item.get("text") or result.text
+                        if result.text:
+                            progress.first_response()
                     elif kind in {"item.started", "item.updated", "item.completed"} and item.get("type") == "web_search":
                         if not allow_web_tools:
                             raise ACPError("Codex attempted web search in a tool-free session.")
@@ -724,6 +753,7 @@ class OpenCodeACPClient:
                             raw_input=action,
                         )
                         calls[record.tool_call_id] = record
+                        progress.tool(record.tool_call_id, tool_kind, record.status)
                         if len(calls) > max(1, self.acp_cfg.max_tool_calls):
                             raise ACPError(f"Codex web tool limit exceeded ({self.acp_cfg.max_tool_calls}).")
                         if notify:
@@ -755,13 +785,20 @@ class OpenCodeACPClient:
         executable = self.discover()
         if not executable:
             raise ACPError(self._missing_command())
+        progress = ProviderProgress(self.progress_callback, self.acp_cfg.get_effective_provider(), executable.transport, timeout, t0)
         if executable.transport == "cli":
-            return self._run_codex_cli(
-                executable, prompt, allow_web_tools, model,
-                effort or self.acp_cfg.get_effective_effort(), timeout, event_callback,
-            )
+            try:
+                return self._run_codex_cli(
+                    executable, prompt, allow_web_tools, model,
+                    effort or self.acp_cfg.get_effective_effort(), timeout, event_callback, progress,
+                )
+            except ACPError:
+                progress.record("session_failed", "Provider session ended without a usable response")
+                raise
         proc: Optional[subprocess.Popen[str]] = None
 
+        progress.request("initialize", 1)
+        progress.record("session_start", "Starting provider session", timeout_seconds=timeout)
         try:
             with tempfile.TemporaryDirectory(prefix="market_scout_acp_") as tmpdir:
                 proc, msg_queue, stderr_lines = self._spawn_process(executable, self._acp_args(tmpdir), tmpdir, allow_web_tools)
@@ -788,11 +825,12 @@ class OpenCodeACPClient:
                 )
                 self._pump_until_response(
                     proc, msg_queue, stderr_lines, next_id, deadline, allow_web_tools,
-                    tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback
+                    tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, progress=progress
                 )
                 next_id += 1
 
                 # 2. session/new
+                progress.request("session/new", next_id)
                 self._send_json(
                     proc,
                     {
@@ -804,16 +842,19 @@ class OpenCodeACPClient:
                 )
                 sess_res = self._pump_until_response(
                     proc, msg_queue, stderr_lines, next_id, deadline, allow_web_tools,
-                    tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback
+                    tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, progress=progress
                 )
                 next_id += 1
 
                 session_id = str(sess_res.get("sessionId") or "")
                 opts = self._parse_config_options(sess_res.get("configOptions") or [])
                 active_model = model or opts["default_model"]
+                progress.set_model(opts["default_model"])
+                progress.record("session_ready", "Provider session ready")
 
                 # 3. Optional session/set_config_option overrides
                 if model:
+                    progress.request("session/set_config_option", next_id)
                     self._send_json(
                         proc,
                         {
@@ -825,12 +866,15 @@ class OpenCodeACPClient:
                     )
                     self._pump_until_response(
                         proc, msg_queue, stderr_lines, next_id, deadline, allow_web_tools,
-                        tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, session_id
+                        tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, session_id, progress
                     )
+                    progress.set_model(model)
+                    progress.record("model_selected", "Provider accepted model selection")
                     next_id += 1
 
                 eff = effort or self.acp_cfg.get_effective_effort()
                 if eff:
+                    progress.request("session/set_config_option", next_id)
                     self._send_json(
                         proc,
                         {
@@ -842,11 +886,12 @@ class OpenCodeACPClient:
                     )
                     self._pump_until_response(
                         proc, msg_queue, stderr_lines, next_id, deadline, allow_web_tools,
-                        tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, session_id
+                        tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, session_id, progress
                     )
                     next_id += 1
 
                 if not allow_web_tools and "plan" in opts.get("modes", []):
+                    progress.request("session/set_config_option", next_id)
                     self._send_json(
                         proc,
                         {
@@ -858,11 +903,13 @@ class OpenCodeACPClient:
                     )
                     self._pump_until_response(
                         proc, msg_queue, stderr_lines, next_id, deadline, allow_web_tools,
-                        tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, session_id
+                        tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, session_id, progress
                     )
                     next_id += 1
 
                 # 4. session/prompt
+                progress.request("session/prompt", next_id)
+                progress.record("prompt_started", "Provider is processing the request")
                 self._send_json(
                     proc,
                     {
@@ -877,8 +924,9 @@ class OpenCodeACPClient:
                 )
                 prompt_res = self._pump_until_response(
                     proc, msg_queue, stderr_lines, next_id, deadline, allow_web_tools,
-                    tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, session_id
+                    tool_calls_map, approved, text_chunks, thought_chunks, usage_box, event_callback, session_id, progress
                 )
+                progress.record("response_completed", "Provider response completed")
 
                 final_text = "".join(text_chunks).strip()
                 if not final_text and isinstance(prompt_res.get("text"), str):
@@ -900,5 +948,8 @@ class OpenCodeACPClient:
                     duration_seconds=round(time.monotonic() - t0, 2),
                     available_models=opts["available_models"],
                 )
+        except ACPError:
+            progress.record("session_failed", "Provider session ended without a usable response")
+            raise
         finally:
             self._cleanup_process(proc)

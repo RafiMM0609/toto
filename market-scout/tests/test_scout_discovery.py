@@ -112,6 +112,8 @@ for event in [
                 client, "_spawn_process", side_effect=lambda exe, args, cwd, web: spawn(exe, [str(fixture), *args], cwd, web),
             ):
                 events = []
+                progress = []
+                client.progress_callback = progress.append
                 result = client.run_prompt("Search prompt including & and |", event_callback=events.append)
 
         self.assertEqual(result.transport, "cli")
@@ -120,3 +122,7 @@ for event in [
         self.assertEqual(result.usage, {"input_tokens": 8})
         self.assertEqual([call.status for call in result.tool_calls], ["completed"])
         self.assertEqual([event["data"]["status"] for event in events], ["in_progress", "completed"])
+        self.assertEqual([event["data"]["phase"] for event in progress],
+                         ["session_start", "session_ready", "tool", "tool", "response_started", "response_completed"])
+        self.assertTrue(all(event["data"]["transport"] == "cli" for event in progress))
+        self.assertNotIn("official source", str(progress))
