@@ -35,7 +35,7 @@ class TerminalDashboard:
         self.is_interactive = console.is_terminal if is_interactive is None else is_interactive
         self.start_ts = time.monotonic()
         self.run_uuid = ""
-        self.workflow_mode = config.acp.get_effective_workflow_mode()
+        self.workflow_mode = "direct"
         self.live: Optional[Live] = None
         self.revisions_count = 0
         self.audit_score: Optional[int] = None
@@ -162,22 +162,9 @@ class TerminalDashboard:
             self.console.print(f"[dim]{datetime.now().strftime('%H:%M:%S')}[/dim] [{ev_type.upper()}] {msg}")
 
     def _stage_engine_summary(self) -> str:
-        acp = self.config.acp
-        scout_src = (
-            f"{acp.get_provider_label()} ({acp.get_model_for_role('scout') or 'default'})"
-            if acp.uses_acp_for("scout")
-            else f"SearchTool ({self.config.search.get_effective_engine()})"
-        )
-        analyst_src = (
-            f"{acp.get_provider_label()} ({acp.get_model_for_role('analyst') or 'default'})"
-            if acp.uses_acp_for("analyst")
-            else self.config.llm.get_model_for_agent("analyst")
-        )
-        critic_src = (
-            f"{acp.get_provider_label()} ({acp.get_model_for_role('critic') or 'default'})"
-            if acp.uses_acp_for("critic")
-            else self.config.llm.get_model_for_agent("critic")
-        )
+        scout_src = f"{self.config.search.get_effective_engine()} ({self.config.llm.get_model_for_agent('scout')})"
+        analyst_src = self.config.llm.get_model_for_agent("analyst")
+        critic_src = self.config.llm.get_model_for_agent("critic")
         return f"Scout: [cyan]{scout_src}[/cyan] | Analyst: [blue]{analyst_src}[/blue] | Critic: [magenta]{critic_src}[/magenta]"
 
     def _render(self) -> Group:
@@ -357,20 +344,13 @@ def render_history_view(console: Console, runs: List[Dict[str, Any]], stats: Dic
 
 
 def render_doctor_view(console: Console, report: Dict[str, Any]) -> None:
-    """Render upgraded system diagnostics table including OpenCode ACP capabilities."""
-    acp_probe = report.get("acp_probe") or {}
-    mode = str(report.get("workflow_mode", "hybrid")).upper()
-    if acp_probe.get("available"):
-        detail = f"{acp_probe.get('agent_name', 'ACP')} v{acp_probe.get('agent_version', '?')}"
-        if acp_probe.get("transport") != "cli":
-            detail += f", {len(acp_probe.get('available_models') or [])} models"
-        acp_summary = f"[green]ONLINE[/green] ({detail})"
-    else:
-        acp_summary = f"[red]OFFLINE[/red] ({acp_probe.get('error', 'not found')})"
+    """Render upgraded system diagnostics table for Direct LLM and Search Engine."""
+    llm_provider = str(report.get("llm_provider", "direct")).upper()
+    search_engine = str(report.get("search_engine", "auto")).upper()
 
     console.print(Panel(
         f"[bold cyan]Market Scout System Diagnostic & Health Check[/bold cyan]\n"
-        f"Active Workflow Mode: [bold yellow]{mode}[/bold yellow]   |   {acp_probe.get('provider_label', 'ACP')}: {acp_summary}",
+        f"LLM Provider: [bold yellow]{llm_provider}[/bold yellow]   |   Search Engine: [bold green]{search_engine}[/bold green]",
         border_style="cyan",
     ))
 

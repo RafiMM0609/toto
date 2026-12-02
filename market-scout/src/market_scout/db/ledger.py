@@ -48,7 +48,7 @@ class ResearchLedger:
                     revisions_count INTEGER DEFAULT 0,
                     report_path TEXT,
                     error_message TEXT,
-                    workflow_mode TEXT DEFAULT 'hybrid',
+                    workflow_mode TEXT DEFAULT 'direct',
                     scout_provider TEXT,
                     search_engine TEXT DEFAULT '',
                     duration_seconds REAL DEFAULT 0.0,
@@ -60,7 +60,7 @@ class ResearchLedger:
             cursor = conn.execute("PRAGMA table_info(research_runs)")
             existing_cols = {row["name"] for row in cursor.fetchall()}
             migrations = {
-                "workflow_mode": "ALTER TABLE research_runs ADD COLUMN workflow_mode TEXT DEFAULT 'hybrid'",
+                "workflow_mode": "ALTER TABLE research_runs ADD COLUMN workflow_mode TEXT DEFAULT 'direct'",
                 "scout_provider": "ALTER TABLE research_runs ADD COLUMN scout_provider TEXT",
                 "search_engine": "ALTER TABLE research_runs ADD COLUMN search_engine TEXT DEFAULT ''",
                 "duration_seconds": "ALTER TABLE research_runs ADD COLUMN duration_seconds REAL DEFAULT 0.0",
@@ -85,11 +85,14 @@ class ResearchLedger:
             conn.commit()
 
     def log_provider_progress(self, run_uuid: str, event: Dict[str, Any]) -> None:
+        data = dict(event.get("data") or {})
+        if event.get("type"):
+            data.setdefault("event_type", str(event["type"]))
         with self._get_connection() as conn:
             conn.execute("""
                 INSERT INTO provider_progress (run_uuid, timestamp, stage, message, data)
                 VALUES (?, ?, ?, ?, ?)
-            """, (run_uuid, event["timestamp"], event["stage"], event["message"], json.dumps(event["data"])))
+            """, (run_uuid, event["timestamp"], event["stage"], event["message"], json.dumps(data)))
 
     def get_provider_progress(self, run_uuid: str) -> Optional[List[Dict[str, Any]]]:
         with self._get_connection() as conn:
@@ -99,9 +102,14 @@ class ResearchLedger:
                 SELECT timestamp, stage, message, data
                 FROM provider_progress WHERE run_uuid = ? ORDER BY id
             """, (run_uuid,))
-            return [{**dict(row), "type": "provider_progress", "data": json.loads(row["data"])} for row in rows]
+            result = []
+            for row in rows:
+                parsed = json.loads(row["data"])
+                ev_type = parsed.get("event_type") or "provider_progress"
+                result.append({**dict(row), "type": ev_type, "data": parsed})
+            return result
 
-    def log_start(self, run_uuid: str, niche: str, workflow_mode: str = "hybrid", scout_provider: Optional[str] = None) -> None:
+    def log_start(self, run_uuid: str, niche: str, workflow_mode: str = "direct", scout_provider: Optional[str] = None) -> None:
         """Log initiation of a research cycle."""
         with self._get_connection() as conn:
             conn.execute("""

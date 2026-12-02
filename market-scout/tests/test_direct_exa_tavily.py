@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from market_scout.agents.scout import ScoutAgent
-from market_scout.config import ACPConfig, AppConfig, LLMConfig, MarketConfig, SearchConfig
+from market_scout.config import AppConfig, LLMConfig, MarketConfig, SearchConfig
 from market_scout.llm.client import UniversalLLMClient
 from market_scout.tools.search import SearchTool
 from market_scout.ui.web import _sanitize_config
@@ -177,10 +177,9 @@ class TestDirectAgenticScoutLoop(unittest.TestCase):
             min_delay_seconds=0.0,
             max_delay_seconds=0.0,
         )
-        acp_cfg = ACPConfig(workflow_mode="direct")
         llm_client = UniversalLLMClient(llm_cfg)
 
-        scout = ScoutAgent(market_cfg, llm_cfg, search_cfg, llm_client, acp_cfg=acp_cfg)
+        scout = ScoutAgent(market_cfg, llm_cfg, search_cfg, llm_client)
         scout.search_tool.search = MagicMock(
             return_value=(
                 [{

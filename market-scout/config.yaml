@@ -16,34 +16,37 @@ market:
   # Target distribution/showoff platform: "x" (Twitter) | "linkedin" | "general"
   platform: "x"
 
-# 2. LLM Configuration (OpenRouter Primary)
-# OpenRouter provides access to top models (DeepSeek v4.1, Claude Fable 5.5, GPT-4o, Gemini, Llama)
+# 2. Direct LLM Configuration (OpenCode Go, OpenRouter, OpenAI, or Ollama)
+# For OpenCode Go:
+#   provider: "opencode-go"
+#   hoster_base_url: "https://opencode.ai/zen/go/v1"
+#   api_key_env: "OPENCODE_API_KEY"
+#   default_model: "deepseek-v4.1-flash"
+# For OpenRouter:
+#   provider: "openrouter"
+#   hoster_base_url: "https://openrouter.ai/api/v1"
+#   api_key_env: "OPENROUTER_API_KEY"
+#   default_model: "deepseek/deepseek-chat"
 # NOTE: All models below can be overridden directly via .env!
 llm:
-  provider: "openrouter"
-  hoster_base_url: "https://openrouter.ai/api/v1"
-  api_key_env: "OPENROUTER_API_KEY"
-  
-  # Default model if agent_models is not specified (Override via DEFAULT_LLM_MODEL in .env)
-  # Examples: deepseek/deepseek-chat, deepseek/deepseek-v4.1, anthropic/claude-fable-5.5
-  default_model: "deepseek/deepseek-chat"
-  
+  provider: "opencode-go"
+  hoster_base_url: "https://opencode.ai/zen/go/v1"
+  api_key_env: "OPENCODE_API_KEY"
+
+  default_model: "deepseek-v4.1-flash"
+
   # Per-agent model allocation:
   agent_models:
-    # Scout: fast & token-efficient (Override via SCOUT_LLM_MODEL in .env)
-    scout: "deepseek/deepseek-chat"
-    # Analyst: deep analytical reasoning (Override via ANALYST_LLM_MODEL in .env)
-    analyst: "deepseek/deepseek-chat"
-    # Critic: rigorous audit & quality gate (Override via CRITIC_LLM_MODEL in .env)
-    critic: "deepseek/deepseek-chat"
+    scout: "deepseek-v4.1-flash"
+    analyst: "deepseek-v4-pro"
+    critic: "deepseek-v4-pro"
 
-  # Preferred OpenRouter hosters/providers (comma-separated).
-  # E.g. "Anthropic,Together,DeepInfra" or leave empty for OpenRouter auto-routing.
+  # Preferred OpenRouter hosters/providers (comma-separated, OpenRouter only).
   openrouter_providers: ""
 
-# 3. Deep Multi-Vector & Agentic Web Search (Exa AI + Tavily AI + DuckDuckGo)
+# 3. Agentic & Multi-Vector Web Search (Exa AI + Tavily AI + DuckDuckGo)
 # Recommendation: Set engine to "auto" and configure EXA_API_KEY and/or TAVILY_API_KEY in .env.
-# In "direct" workflow mode, direct_agentic uses native LLM tool-calling with parallel Exa/Tavily calls.
+# direct_agentic enables fast parallel native tool-calling (`web_search` + `fetch_page`).
 search:
   enabled: true
   engine: "auto" # auto | exa+tavily | exa | tavily | duckduckgo | mock
@@ -58,33 +61,7 @@ search:
   min_delay_seconds: 2.5
   max_delay_seconds: 5.5
 
-# 4. OpenCode ACP Hybrid Workflow Configuration
-# workflow_mode:
-#   - "hybrid"  (Recommended): Scout uses the selected ACP provider for web research,
-#                              while Analyst & Critic use direct LLM API for strict consistency.
-#   - "all_acp"             : All 3 agents use the selected ACP provider (web tools disabled for Analyst/Critic).
-#   - "direct"              : Legacy mode using SearchTool (Tavily/DDG) + direct LLM API.
-acp:
-  enabled: true
-  workflow_mode: "hybrid"
-  provider: "opencode" # opencode | agy | codex
-  # Optional launch overrides for the provider configured in this file
-  # command: "/path/to/provider"
-  # args: ["acp"]
-  # Optional provider model IDs (leave null to use the provider's default model)
-  model: null
-  scout_model: null
-  analyst_model: null
-  critic_model: null
-  effort: null
-  enable_exa: true
-  timeout_seconds: 240
-  scout_timeout_seconds: 480
-  max_tool_calls: 18
-  allowed_tools: ["websearch", "webfetch"]
-  fallback_to_search_tool: true
-
-# 5. Output & Reporting
+# 4. Output & Reporting
 output:
   reports_dir: "reports"
   format: "markdown"

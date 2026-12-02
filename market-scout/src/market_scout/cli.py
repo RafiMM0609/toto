@@ -1,11 +1,12 @@
-"""Enterprise Command Line Interface for Market Scout with Hybrid ACP, Doctor, History, and Web UI."""
+"""Enterprise Command Line Interface for Market Scout (Direct API + Exa/Tavily, Doctor, History, Web UI)."""
 
 import argparse
 import sys
 from pathlib import Path
+
 from rich.console import Console
 
-from .config import ACP_PROVIDERS, load_config
+from .config import load_config
 from .db.ledger import ResearchLedger
 from .llm.client import UniversalLLMClient
 from .pipeline import MarketScoutPipeline
@@ -17,7 +18,7 @@ console = Console()
 
 
 def cmd_run(args: argparse.Namespace) -> None:
-    """Run market scout research cycle with dynamic competitor resolution and workflow mode overrides."""
+    """Run market scout research cycle with dynamic competitor resolution."""
     config = load_config(args.config)
     if args.niche:
         config.market.niche = args.niche
@@ -33,11 +34,8 @@ def cmd_run(args: argparse.Namespace) -> None:
     if getattr(args, "platform", None):
         config.market.platform = args.platform
 
-    config.acp.select_for_run(
-        provider=getattr(args, "scout_provider", None) or "",
-        model=getattr(args, "acp_model", None) or "",
-        mode=getattr(args, "mode", None) or "",
-    )
+    if getattr(args, "engine", None):
+        config.search.engine = args.engine
 
     pipeline = MarketScoutPipeline(config)
     pipeline.run()
@@ -53,18 +51,16 @@ def cmd_history(args: argparse.Namespace) -> None:
 
 
 def cmd_doctor(args: argparse.Namespace) -> None:
-    """Comprehensive environment, OpenCode ACP, LLM, and search engine diagnostic check."""
+    """Comprehensive environment, Direct LLM, and search engine diagnostic check."""
     cfg = load_config(args.config)
-    cfg.acp.select_for_run(provider=args.scout_provider or "", model=args.acp_model or "")
-    report = run_diagnostics(cfg, check_search=args.check_search)
+    report = run_diagnostics(cfg)
     render_doctor_view(console=console, report=report)
 
 
 def cmd_test_llm(args: argparse.Namespace) -> None:
     """Validate connection to LLM provider, hoster, per-agent models, and provider routing."""
     config = load_config(args.config)
-    console.print("[bold cyan]Testing LLM connection & Per-Agent Configuration...[/bold cyan]")
-    console.print(f"Workflow Mode : [yellow]{config.acp.get_effective_workflow_mode().upper()}[/yellow]")
+    console.print("[bold cyan]Testing Direct LLM connection & Per-Agent Configuration...[/bold cyan]")
     console.print(f"Provider      : [yellow]{config.llm.provider}[/yellow]")
     console.print(f"Host          : [yellow]{config.llm.get_effective_base_url()}[/yellow]")
 
@@ -74,16 +70,13 @@ def cmd_test_llm(args: argparse.Namespace) -> None:
 
     console.print("\n[bold]Configured Models per Agent:[/bold]")
     console.print(f"  • Global Default : [magenta]{config.llm.default_model}[/magenta]")
-    scout_model = config.acp.get_model_for_role("scout") or f"{config.acp.get_provider_label()} default (ACP)"
-    console.print(f"  • Scout Agent    : [cyan]{scout_model if config.acp.uses_acp_for('scout') else config.llm.get_model_for_agent('scout')}[/cyan]")
+    console.print(f"  • Scout Agent    : [cyan]{config.llm.get_model_for_agent('scout')}[/cyan]")
     console.print(f"  • Analyst Agent  : [blue]{config.llm.get_model_for_agent('analyst')}[/blue]")
     console.print(f"  • Critic Agent   : [green]{config.llm.get_model_for_agent('critic')}[/green]")
 
     providers = config.llm.get_openrouter_providers()
     if providers:
         console.print(f"  • OpenRouter Hosters Priority : [yellow]{', '.join(providers)}[/yellow]")
-    else:
-        console.print("  • OpenRouter Hosters Priority : [dim]Auto (Default OpenRouter routing)[/dim]")
 
     console.print()
     client = UniversalLLMClient(config.llm)
@@ -150,7 +143,7 @@ def cmd_cron_help(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="market-scout",
-        description="Enterprise Autonomous 3-Agent Market Research and Competitive Intelligence System",
+        description="Autonomous Market Research and Competitive Intelligence System (Direct API + Exa/Tavily)",
     )
     subparsers = parser.add_subparsers(dest="subcommand", help="Available subcommands")
 
@@ -160,7 +153,7 @@ def main() -> None:
     run_parser.add_argument("--niche", "-n", type=str, default=None, help="Override target niche")
     run_parser.add_argument(
         "--competitors", "-comp", type=str, default=None,
-        help="Comma-separated competitors (e.g. 'Money Lover, Spendee, Finku'). If omitted with --niche, Scout auto-discovers them!",
+        help="Comma-separated competitors (e.g. 'Cursor, Windsurf, Aider'). Auto-discovered if omitted with --niche.",
     )
     run_parser.add_argument(
         "--geography", "--geo", type=str, default=None,
@@ -171,8 +164,8 @@ def main() -> None:
         help="Target showoff / distribution platform: 'x' (Twitter), 'linkedin', or 'general'",
     )
     run_parser.add_argument(
-        "--mode", "-m", type=str, choices=["hybrid", "all_acp", "direct"], default=None,
-        help="Workflow execution mode: 'hybrid' (ACP Scout + direct API), 'all_acp', or 'direct'",
+        "--engine", "-e", type=str, choices=["auto", "exa+tavily", "exa", "tavily", "duckduckgo"], default=None,
+        help="Search engine override (default: auto)",
     )
 
     # ui command
@@ -189,14 +182,10 @@ def main() -> None:
 
     # doctor command
     doc_parser = subparsers.add_parser("doctor", help="Run comprehensive health check on environment and connections")
-    for subparser in (run_parser, doc_parser):
-        subparser.add_argument("--scout-provider", choices=ACP_PROVIDERS, help="Choose an ACP provider for this invocation")
-        subparser.add_argument("--acp-model", help="Override the Scout model ID for the selected ACP provider")
-    doc_parser.add_argument("--check-search", action="store_true", help="Send a live prompt to verify Scout login and web search")
     doc_parser.add_argument("--config", "-c", type=str, default="config.yaml", help="Path to config.yaml")
 
     # test-llm command
-    test_parser = subparsers.add_parser("test-llm", help="Test configured LLM provider, host, and model")
+    test_parser = subparsers.add_parser("test-llm", help="Test configured Direct LLM provider, host, and model")
     test_parser.add_argument("--config", "-c", type=str, default="config.yaml", help="Path to config.yaml")
 
     # cron-help command
@@ -224,8 +213,7 @@ def main() -> None:
                 competitors=None,
                 geography=None,
                 platform=None,
-                mode=None,
-                acp_model=None,
+                engine=None,
             )
         )
 

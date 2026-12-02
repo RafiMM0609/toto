@@ -1,4 +1,4 @@
-"""Enterprise orchestration pipeline with hybrid ACP support, concurrency locking, and audit ledger."""
+"""Enterprise orchestration pipeline with Direct API + Exa/Tavily, source validation, locking, and audit ledger."""
 
 import time
 import traceback
@@ -10,11 +10,10 @@ from typing import Any, Callable, Dict, Optional
 import httpx
 from rich.console import Console
 
-from .acp.client import OpenCodeACPClient
 from .agents.analyst import AnalystAgent
 from .agents.critic import CriticAgent
-from .agents.validator import evidence_appendix, evidence_counts, validate_scout_packet
 from .agents.scout import ScoutAgent
+from .agents.validator import evidence_appendix, evidence_counts, validate_scout_packet
 from .config import AppConfig
 from .db.ledger import ResearchLedger
 from .llm.client import UniversalLLMClient
@@ -25,12 +24,11 @@ console = Console()
 
 
 class MarketScoutPipeline:
-    """Enterprise-grade orchestration pipeline with hybrid OpenCode ACP, Quality Gate, and SQLite audit ledger."""
+    """Enterprise-grade 5-stage orchestration pipeline (Scout -> Validator -> Analyst <-> Critic -> Compile)."""
 
     def __init__(self, config: AppConfig):
         self.config = config
         self.llm_client = UniversalLLMClient(config.llm)
-        self.acp_client = OpenCodeACPClient(config.acp)
         self.ledger = ResearchLedger(reports_dir=Path(config.output.reports_dir))
 
         self.scout = ScoutAgent(
@@ -38,22 +36,16 @@ class MarketScoutPipeline:
             llm_cfg=config.llm,
             search_cfg=config.search,
             llm_client=self.llm_client,
-            acp_cfg=config.acp,
-            acp_client=self.acp_client,
         )
         self.analyst = AnalystAgent(
             market_cfg=config.market,
             llm_cfg=config.llm,
             llm_client=self.llm_client,
-            acp_cfg=config.acp,
-            acp_client=self.acp_client,
         )
         self.critic = CriticAgent(
             market_cfg=config.market,
             llm_cfg=config.llm,
             llm_client=self.llm_client,
-            acp_cfg=config.acp,
-            acp_client=self.acp_client,
         )
 
     def run(
@@ -75,7 +67,7 @@ class MarketScoutPipeline:
     ) -> Path:
         run_uuid = str(uuid.uuid4())
         t_start = time.monotonic()
-        workflow_mode = self.config.acp.get_effective_workflow_mode()
+        workflow_mode = "direct"
         reports_dir = Path(self.config.output.reports_dir)
         reports_dir.mkdir(parents=True, exist_ok=True)
         date_str = datetime.now().strftime("%Y-%m-%d_%H%M%S")
@@ -106,7 +98,7 @@ class MarketScoutPipeline:
                 "timestamp": datetime.now().isoformat(),
                 "data": data or {},
             }
-            if ev_type == "provider_progress":
+            if ev_type in {"stage_start", "stage_complete", "tool_call", "audit_result", "warning", "pipeline_error"}:
                 self.ledger.log_provider_progress(run_uuid, payload)
             if dashboard is not None:
                 dashboard.handle_event(payload)
@@ -125,12 +117,12 @@ class MarketScoutPipeline:
             run_uuid=run_uuid,
             niche=self.config.market.niche,
             workflow_mode=workflow_mode,
-            scout_provider=self.config.acp.get_effective_provider() if self.config.acp.uses_acp_for("scout") else None,
+            scout_provider=None,
         )
 
         emit(
             "pipeline_start",
-            message=f"Starting {workflow_mode.upper()} research pipeline for '{self.config.market.niche}'",
+            message=f"Starting DIRECT research pipeline for '{self.config.market.niche}'",
             data={
                 "run_uuid": run_uuid,
                 "niche": self.config.market.niche,
@@ -143,17 +135,9 @@ class MarketScoutPipeline:
         completion_data: Optional[Dict[str, Any]] = None
         error_data: Optional[Dict[str, Any]] = None
 
-        def provider_progress(event: Dict[str, Any]) -> None:
-            emit("provider_progress", stage=active_stage, message=event["message"], data=event["data"])
-
-        self.acp_client.progress_callback = provider_progress
         try:
-            # Step 1: Scout Deep Intelligence Gathering (OpenCode ACP or SearchTool)
-            scout_engine_label = (
-                self.config.acp.get_provider_label()
-                if self.config.acp.uses_acp_for("scout")
-                else f"SearchTool ({self.config.search.get_effective_engine()})"
-            )
+            # Step 1: Scout Deep Intelligence Gathering (Direct Agentic Exa/Tavily or SearchTool)
+            scout_engine_label = f"SearchTool ({self.config.search.get_effective_engine()})"
             emit("stage_start", stage="scout", message=f"Running via {scout_engine_label}")
 
             scout_packet, search_meta = self.scout.run(event_callback=relay_agent_event)
@@ -351,7 +335,6 @@ class MarketScoutPipeline:
             emit("pipeline_error", stage=active_stage, message=str(e), data=error_data)
             raise e
         finally:
-            self.acp_client.progress_callback = None
             if dashboard is not None:
                 dashboard.stop()
                 if completion_data is not None:

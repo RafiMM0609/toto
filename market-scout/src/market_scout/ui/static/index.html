@@ -392,30 +392,25 @@
             <summary>Research options <span id="options-summary" class="subtle"></span></summary>
             <div class="option-fields">
               <div class="option-pair">
-                <label>Scout provider
-                  <select id="f-scout-provider"></select>
+                <label>Search engine
+                  <select id="f-engine">
+                    <option value="auto">Auto (Exa + Tavily)</option>
+                    <option value="exa+tavily">Exa + Tavily</option>
+                    <option value="exa">Exa AI</option>
+                    <option value="tavily">Tavily AI</option>
+                    <option value="duckduckgo">DuckDuckGo</option>
+                  </select>
                 </label>
-                <label>Workflow
-                  <select id="f-mode">
-                    <option value="hybrid">Hybrid</option>
-                    <option value="all_acp">All ACP</option>
-                    <option value="direct">Direct</option>
+                <label>Report distribution
+                  <select id="f-platform">
+                    <option value="x">X</option>
+                    <option value="linkedin">LinkedIn</option>
+                    <option value="general">General</option>
                   </select>
                 </label>
               </div>
               <label>Competitors
                 <input id="f-competitors" type="text" placeholder="Optional, comma-separated">
-              </label>
-              <label>Scout model
-                <input id="f-acp-model" type="text" list="scout-models" placeholder="Provider default">
-              </label>
-              <datalist id="scout-models"></datalist>
-              <label>Report distribution
-                <select id="f-platform">
-                  <option value="x">X</option>
-                  <option value="linkedin">LinkedIn</option>
-                  <option value="general">General</option>
-                </select>
               </label>
             </div>
           </details>
@@ -506,7 +501,7 @@
         </div>
       </div>
       <section class="run-panel" id="saved-progress" aria-labelledby="saved-progress-title" hidden>
-        <h2 id="saved-progress-title">Provider log</h2>
+        <h2 id="saved-progress-title">Run log</h2>
         <p id="saved-progress-status" class="subtle" role="status"></p>
         <div id="saved-progress-feed" class="feed" hidden></div>
       </section>
@@ -518,12 +513,11 @@
       <div class="card">
         <div class="section-toolbar">
           <div>
-            <h2>Provider status</h2>
+            <h2>System status</h2>
             <div id="doctor-summary" style="font-size:13px;color:var(--muted);margin-top:4px">Running diagnostics...</div>
           </div>
           <div>
             <button id="rerun-doctor" class="btn">Refresh checks</button>
-            <button id="test-scout-search" class="btn btn-primary">Test live search</button>
           </div>
         </div>
         <div id="doctor-grid" class="doctor-grid"></div>
@@ -544,9 +538,7 @@
       doctorRequest: 0,
       progressRequest: 0,
     };
-    const providerSelect = document.getElementById("f-scout-provider");
-    const modelInput = document.getElementById("f-acp-model");
-    const modeSelect = document.getElementById("f-mode");
+    const engineSelect = document.getElementById("f-engine");
     const researchOptions = document.getElementById("research-options");
     const settingsMenu = document.getElementById("settings-menu");
     const launchButton = document.getElementById("launch-btn");
@@ -597,15 +589,10 @@
     });
 
     function updateOptions() {
-      const direct = modeSelect.value === "direct";
-      providerSelect.disabled = direct;
-      modelInput.disabled = direct;
-      const mode = modeSelect.selectedOptions[0]?.textContent || "Hybrid";
-      const provider = providerSelect.selectedOptions[0]?.dataset.label;
-      const label = direct || !provider ? mode : provider + " / " + mode;
+      const label = engineSelect.selectedOptions[0]?.textContent || "Auto";
       document.getElementById("options-summary").textContent = "· " + label;
     }
-    modeSelect.onchange = updateOptions;
+    engineSelect.onchange = updateOptions;
 
     // XSS-safe HTML escaping + lightweight Markdown renderer
     function esc(s) {
@@ -879,9 +866,7 @@
         competitors: document.getElementById("f-competitors").value.trim(),
         geography: document.getElementById("f-geo").value.trim(),
         platform: document.getElementById("f-platform").value,
-        workflow_mode: modeSelect.value,
-        scout_provider: providerSelect.value,
-        acp_model: modelInput.value,
+        search_engine: engineSelect.value,
       };
       if (!body.niche) {
         launchError.textContent = "Enter a research target.";
@@ -1036,18 +1021,18 @@
       const panel = document.getElementById("saved-progress");
       const status = document.getElementById("saved-progress-status");
       const feed = document.getElementById("saved-progress-feed");
-      document.getElementById("saved-progress-title").textContent = "Provider log · " + run.niche;
+      document.getElementById("saved-progress-title").textContent = "Run log · " + run.niche;
       panel.hidden = false;
       feed.hidden = true;
       feed.replaceChildren();
-      status.textContent = "Loading provider log…";
+      status.textContent = "Loading run log…";
       panel.scrollIntoView({block: "nearest"});
       try {
         const response = await fetch("/api/run/progress?" + new URLSearchParams({run_uuid: run.run_uuid}));
-        if (!response.ok) throw new Error("Could not load the provider log.");
+        if (!response.ok) throw new Error("Could not load the run log.");
         const {events} = await response.json();
         if (request !== state.progressRequest) return;
-        status.textContent = events.length ? "" : "No provider events were recorded for this run.";
+        status.textContent = events.length ? "" : "No events were recorded for this run.";
         feed.hidden = !events.length;
         events.forEach(event => appendFeedEvent(event, feed));
         feed.scrollTop = 0;
@@ -1056,65 +1041,23 @@
       }
     }
 
-    function showProviders(providers, selected) {
-      if (!providers || !providers.length) return;
-      providerSelect.replaceChildren(...providers.map(provider => {
-        const status = provider.installed ? (provider.transport === "cli" ? "CLI detected" : "detected") : "missing";
-        const option = new Option(`${provider.label} · ${status}`, provider.id);
-        option.dataset.label = provider.label;
-        return option;
-      }));
-      providerSelect.value = selected;
-      updateOptions();
-    }
-
-    async function loadDoctor(checkSearch = false) {
+    async function loadDoctor() {
       const request = ++state.doctorRequest;
       const summary = document.getElementById("doctor-summary");
-      const liveButton = document.getElementById("test-scout-search");
-      const provider = providerSelect.value;
-      const payload = {
-        scout_provider: provider,
-        workflow_mode: modeSelect.value,
-        acp_model: modelInput.value,
-      };
-      summary.textContent = checkSearch ? "Testing native web search…" : "Checking provider…";
-      if (checkSearch) liveButton.disabled = true;
+      summary.textContent = "Checking Direct LLM & search engines…";
       let data;
       try {
-        const response = checkSearch
-          ? await fetch("/api/doctor/search", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          })
-          : await fetch("/api/doctor?" + new URLSearchParams({
-            scout_provider: provider,
-            workflow_mode: modeSelect.value,
-          }));
+        const response = await fetch("/api/doctor");
         data = await response.json();
         if (!response.ok) throw new Error(data.error || "Diagnostics request failed");
       } catch (error) {
         if (request === state.doctorRequest) summary.textContent = error.message;
         return;
-      } finally {
-        if (checkSearch) liveButton.disabled = false;
       }
       if (request !== state.doctorRequest) return;
 
-      const acp = data.acp_probe || {};
-      showProviders(data.providers, provider);
       summary.textContent =
-        `Workflow: ${(data.workflow_mode || "hybrid").toUpperCase()} · ${acp.provider_label || "ACP"} · ${acp.available ? "Ready to launch" : "Unavailable"}`;
-
-      const models = document.getElementById("scout-models");
-      models.replaceChildren(...(acp.available_models || []).map(model => {
-        const option = document.createElement("option");
-        option.value = model.value;
-        option.label = model.name || model.value;
-        return option;
-      }));
-      modelInput.placeholder = acp.default_model || "Provider default";
+        `LLM: ${(data.llm_provider || "direct").toUpperCase()} · Search: ${(data.search_engine || "auto").toUpperCase()} · ${data.all_passed ? "Ready" : "Action needed"}`;
 
       const grid = document.getElementById("doctor-grid");
       grid.innerHTML = "";
@@ -1132,20 +1075,6 @@
         : "";
     }
     document.getElementById("rerun-doctor").onclick = () => loadDoctor();
-    document.getElementById("test-scout-search").onclick = () => loadDoctor(true);
-    providerSelect.onchange = () => {
-      modelInput.value = providerSelect.value === state.defaultProvider ? state.defaultModel : "";
-      modelInput.placeholder = "Provider default";
-      document.getElementById("scout-models").replaceChildren();
-      updateOptions();
-      if (!providerSelect.disabled && researchOptions.open) loadDoctor();
-    };
-
-    researchOptions.addEventListener("toggle", () => {
-      if (researchOptions.open && !providerSelect.disabled && !document.getElementById("scout-models").children.length) {
-        loadDoctor();
-      }
-    });
 
     async function init() {
       const cfgRes = await fetch("/api/config");
@@ -1155,11 +1084,7 @@
       document.getElementById("f-competitors").value = (cfg.market.competitors || []).join(", ");
       document.getElementById("f-geo").value = cfg.market.geography || "Global";
       document.getElementById("f-platform").value = cfg.market.platform || "x";
-      state.defaultProvider = cfg.acp.provider;
-      state.defaultModel = cfg.acp.scout_model || "";
-      showProviders(cfg.acp.providers, state.defaultProvider);
-      modelInput.value = state.defaultModel;
-      modeSelect.value = cfg.acp.workflow_mode || "hybrid";
+      engineSelect.value = cfg.search.configured_engine || "auto";
       updateOptions();
       refreshRunStatus();
       connectSSE();

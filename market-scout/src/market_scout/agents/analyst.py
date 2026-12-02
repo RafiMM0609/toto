@@ -3,8 +3,7 @@
 from datetime import datetime
 from typing import Optional
 
-from ..acp.client import OpenCodeACPClient
-from ..config import ACPConfig, LLMConfig, MarketConfig
+from ..config import LLMConfig, MarketConfig
 from ..llm.client import UniversalLLMClient
 
 
@@ -16,31 +15,14 @@ class AnalystAgent:
         market_cfg: MarketConfig,
         llm_cfg: LLMConfig,
         llm_client: UniversalLLMClient,
-        acp_cfg: Optional[ACPConfig] = None,
-        acp_client: Optional[OpenCodeACPClient] = None,
     ):
         self.market_cfg = market_cfg
         self.llm_cfg = llm_cfg
         self.llm_client = llm_client
-        self.acp_cfg = acp_cfg
-        self.acp_client = acp_client
         self.model = llm_cfg.get_model_for_agent("analyst")
 
     def _generate(self, prompt: str, system_prompt: str, temperature: float = 0.3) -> str:
-        """Route synthesis through direct LLM API (hybrid/direct) or tool-less ACP (all_acp)."""
-        if self.acp_cfg and self.acp_client and self.acp_cfg.uses_acp_for("analyst"):
-            full_prompt = (
-                "ROLE LOCK: You are a pure strategy synthesis engine. Do NOT use any tools or inspect local files.\n\n"
-                f"=== SYSTEM DIRECTIVES ===\n{system_prompt}\n\n"
-                f"=== TASK ===\n{prompt}"
-            )
-            res = self.acp_client.run_prompt(
-                prompt=full_prompt,
-                allow_web_tools=False,
-                model=self.acp_cfg.get_model_for_role("analyst"),
-            )
-            return res.text
-
+        """Synthesize matrices via Direct LLM API."""
         return self.llm_client.generate(
             prompt=prompt,
             system_prompt=system_prompt,

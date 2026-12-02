@@ -12,7 +12,6 @@ import webbrowser
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from ipaddress import ip_address
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, unquote, urlparse
@@ -23,7 +22,7 @@ from rich.panel import Panel
 from ..config import AppConfig, load_config
 from ..db.ledger import ResearchLedger
 from ..pipeline import MarketScoutPipeline
-from .diagnostics import detect_scout_providers, run_diagnostics
+from .diagnostics import run_diagnostics
 
 console = Console()
 
@@ -66,8 +65,8 @@ class RunManager:
             self.job_id = str(uuid.uuid4())
             self.status = "running"
             self.niche = run_config.market.niche
-            self.workflow_mode = run_config.acp.get_effective_workflow_mode()
-            self.scout_provider = run_config.acp.get_provider_label() if run_config.acp.uses_acp_for("scout") else "Direct search"
+            self.workflow_mode = "direct"
+            self.scout_provider = run_config.search.get_effective_engine()
             self.source_summary = {}
             self.started_at = datetime.now().isoformat()
             self._event_offset += len(self.events)
@@ -215,24 +214,11 @@ def _sanitize_config(cfg: AppConfig) -> Dict[str, Any]:
         },
         "search": {
             "engine": cfg.search.get_effective_engine(),
+            "configured_engine": cfg.search.engine,
             "max_queries": cfg.search.max_queries,
             "direct_agentic": cfg.search.direct_agentic,
             "has_exa_key": bool(cfg.search.get_exa_api_key()),
             "has_tavily_key": bool(cfg.search.get_tavily_api_key()),
-        },
-        "acp": {
-            "enabled": cfg.acp.enabled,
-            "workflow_mode": cfg.acp.get_effective_workflow_mode(),
-            "provider": cfg.acp.get_effective_provider(),
-            "providers": detect_scout_providers(cfg.acp),
-            "command": cfg.acp.get_effective_command(),
-            "model": cfg.acp.model or "",
-            "scout_model": cfg.acp.get_model_for_role("scout") or "",
-            "analyst_model": cfg.acp.get_model_for_role("analyst") or "",
-            "critic_model": cfg.acp.get_model_for_role("critic") or "",
-            "enable_exa": cfg.acp.get_effective_enable_exa(),
-            "max_tool_calls": cfg.acp.max_tool_calls,
-            "fallback_to_search_tool": cfg.acp.fallback_to_search_tool,
         },
         "output": {
             "reports_dir": cfg.output.reports_dir,
@@ -357,22 +343,6 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("JSON body must be an object")
         return data
 
-    def _allow_agy(self, cfg: AppConfig) -> bool:
-        if cfg.acp.get_effective_provider() != "agy":
-            return True
-        host = self.headers.get("Host", "").lower()
-        origin = self.headers.get("Origin")
-        try:
-            hostname = urlparse("//" + host).hostname
-            local_host = hostname == "localhost" or bool(hostname and ip_address(hostname).is_loopback)
-            same_origin = not origin or urlparse(origin).netloc.lower() == host
-            if local_host and same_origin and ip_address(self.server.server_address[0]).is_loopback:
-                return True
-        except ValueError:
-            pass
-        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Antigravity requires a personal dashboard bound to loopback."})
-        return False
-
     def do_GET(self) -> None:  # noqa: N802
         server: MarketScoutWebServer = self.server  # type: ignore[assignment]
         parsed = urlparse(self.path)
@@ -389,17 +359,6 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/doctor":
             cfg = server.current_config()
-            query = parse_qs(parsed.query)
-            try:
-                cfg.acp.select_for_run(
-                    provider=query.get("scout_provider", [""])[0],
-                    mode=query.get("workflow_mode", [""])[0],
-                )
-            except ValueError as exc:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-                return
-            if not self._allow_agy(cfg):
-                return
             self._send_json(HTTPStatus.OK, run_diagnostics(cfg))
             return
 
@@ -507,11 +466,8 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
         server: MarketScoutWebServer = self.server  # type: ignore[assignment]
         path = urlparse(self.path).path
 
-        if path not in {"/api/run", "/api/doctor/search"}:
+        if path != "/api/run":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {path}"})
-            return
-        if path == "/api/doctor/search" and self.headers.get_content_type() != "application/json":
-            self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Use application/json for live diagnostics"})
             return
 
         try:
@@ -521,25 +477,13 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
             return
 
         cfg = server.current_config()
-        wf_mode = str(payload.get("workflow_mode") or "").strip().lower().replace("-", "_")
-        try:
-            cfg.acp.select_for_run(
-                provider=str(payload.get("scout_provider") or "").strip(),
-                model=str(payload.get("acp_model") or "").strip(),
-                mode=wf_mode if wf_mode in {"hybrid", "all_acp", "direct"} else "",
-            )
-        except ValueError as exc:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-            return
-        if path == "/api/doctor/search" or cfg.acp.uses_acp_for("scout"):
-            if not self._allow_agy(cfg):
+
+        search_engine = str(payload.get("search_engine") or "").strip().lower()
+        if search_engine:
+            if search_engine not in {"auto", "exa+tavily", "exa", "tavily", "duckduckgo"}:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Unknown search engine: {search_engine}"})
                 return
-            if cfg.acp.get_effective_provider() == "agy" and self.headers.get_content_type() != "application/json":
-                self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Use application/json for Antigravity requests."})
-                return
-        if path == "/api/doctor/search":
-            self._send_json(HTTPStatus.OK, run_diagnostics(cfg, check_search=True))
-            return
+            cfg.search.engine = search_engine
 
         niche = str(payload.get("niche") or "").strip()
         if niche:
@@ -565,8 +509,8 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
                 {
                     "job_id": job_id,
                     "status": "running",
-                    "workflow_mode": cfg.acp.get_effective_workflow_mode(),
-                    "scout_provider": cfg.acp.get_effective_provider(),
+                    "workflow_mode": "direct",
+                    "search_engine": cfg.search.get_effective_engine(),
                 },
             )
         except RuntimeError as exc:
@@ -588,7 +532,8 @@ def launch_web_ui(
     console.print(Panel(
         f"[bold green]Market Scout Web Dashboard is running![/bold green]\n"
         f"URL           : [bold cyan underline]{url}[/bold cyan underline]\n"
-        f"Workflow Mode : [yellow]{cfg.acp.get_effective_workflow_mode().upper()}[/yellow]\n"
+        f"LLM Provider  : [yellow]{cfg.llm.provider}[/yellow] ({cfg.llm.default_model})\n"
+        f"Search Engine : [cyan]{cfg.search.get_effective_engine().upper()}[/cyan]\n"
         f"Reports Dir   : [dim]{Path(cfg.output.reports_dir).resolve()}[/dim]\n"
         f"Press [bold]Ctrl+C[/bold] to stop the server.",
         title="🌐 Market Scout Web UI",
