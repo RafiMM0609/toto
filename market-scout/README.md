@@ -8,7 +8,20 @@ Install Python 3.12 or newer, uv, and the Scout CLIs you want to use. Run `uv sy
 
 Market Scout detects installed CLIs in `PATH` and common install folders on Linux and Windows, including Linux VPS hosts with a limited `PATH`. When the dashboard runs on a VPS, it detects the executables and uses the logins of the account running Market Scout on that server. If you installed a CLI in a custom location, add its folder to `PATH` or set `ACP_COMMAND` for the configured provider.
 
-Set `OPENROUTER_API_KEY` in `.env` for the default hybrid workflow. Choose and authenticate one Scout provider.
+Set `OPENROUTER_API_KEY` in `.env` for the **Direct** and **Hybrid** workflows.
+
+### Option A: Fast Direct Agentic Mode (Exa AI + Tavily AI — Recommended for Speed)
+
+Add `EXA_API_KEY` ($10/month free credits at [exa.ai](https://exa.ai)) and/or `TAVILY_API_KEY` (1,000 free credits/month at [tavily.com](https://tavily.com)) to `.env`. When `search.engine` is `auto`, Market Scout automatically combines Exa and Tavily (`exa+tavily`) and runs a parallel native tool-calling loop (`web_search` + `fetch_page`) without ACP subprocess overhead:
+
+```sh
+uv run market-scout doctor
+uv run market-scout run --mode direct --niche "AI Coding Agents"
+```
+
+### Option B: ACP Scout Providers (Hybrid / All ACP)
+
+Choose and authenticate one local Scout provider:
 
 | Scout provider | Install | Authenticate |
 | --- | --- | --- |
@@ -43,8 +56,8 @@ If a standalone Codex adapter test prints `Terminated` after you stop it, that m
 
 ## Workflow
 
-- **Hybrid** uses the selected provider's native public web tools for Scout and the direct LLM API for Analyst and Critic. Scout can fall back to Tavily or DuckDuckGo if its ACP search fails and fallback is enabled.
+- **Hybrid** uses the selected provider's native public web tools for Scout and the direct LLM API for Analyst and Critic. Scout can fall back to Exa, Tavily, or DuckDuckGo if its ACP search fails and fallback is enabled.
 - **All ACP** uses the selected provider for all three agents. Scout is the web research stage.
-- **Direct** uses Tavily or DuckDuckGo for search and the direct LLM API for synthesis and audit.
+- **Direct** uses the direct LLM API with **Exa AI** (`EXA_API_KEY`) and/or **Tavily AI** (`TAVILY_API_KEY`) via a fast parallel native tool-calling loop (`web_search` + `fetch_page`) for Scout, falling back to static DuckDuckGo vectors when neither API key is set.
 
 The Validator retrieves up to 12 public source pages per run and checks whether each supplied excerpt appears in the page text. It records source links without excerpts separately from matches. The dashboard shows source matches and coverage by competitor. The Execution Ledger records matches per run, and each report lists verification outcomes. Analyst and Critic assess whether the matched excerpt supports the claim and whether the claim is current.

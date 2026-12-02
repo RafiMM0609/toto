@@ -1,18 +1,20 @@
-"""Web search and data gathering tools supporting Tavily AI and DuckDuckGo."""
+"""Web search and page extraction tools supporting Exa AI, Tavily AI, and DuckDuckGo."""
 
-import time
-import random
 import logging
+import random
+import time
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
 import httpx
-from typing import List, Dict, Any, Tuple, Optional, Callable
 
 logger = logging.getLogger(__name__)
 
 
 class SearchTool:
     """
-    Robust multi-engine search tool.
-    Supports Tavily AI (official developer API, unaffected by ISP blocks) and DuckDuckGo (free scraper).
+    Robust multi-engine search and page extraction tool.
+    Supports Exa AI (semantic search + clean page contents), Tavily AI (search + URL extract),
+    combined Exa+Tavily routing, and DuckDuckGo (free fallback).
     """
 
     def __init__(
@@ -22,17 +24,166 @@ class SearchTool:
         min_delay: float = 2.5,
         max_delay: float = 5.5,
         tavily_api_key: str = "",
+        exa_api_key: str = "",
+        exa_search_type: str = "auto",
+        tavily_search_depth: str = "advanced",
     ):
         self.engine = engine.lower()
         self.max_results = max_results
         self.min_delay = min_delay
         self.max_delay = max_delay
         self.tavily_api_key = tavily_api_key.strip()
+        self.exa_api_key = exa_api_key.strip()
+        self.exa_search_type = (exa_search_type or "auto").strip().lower()
+        self.tavily_search_depth = (tavily_search_depth or "advanced").strip().lower()
 
-        # If using Tavily API, rate limits are generous and don't need excessive jitter
-        if self.engine == "tavily":
-            self.min_delay = min(self.min_delay, 0.8)
-            self.max_delay = min(self.max_delay, 1.8)
+        # Official developer APIs have generous rate limits and don't need long scraper jitter
+        if self.engine in {"exa", "tavily", "exa+tavily"}:
+            self.min_delay = min(self.min_delay, 0.4)
+            self.max_delay = min(self.max_delay, 1.0)
+
+    def _engine_label(self, eng: Optional[str] = None) -> str:
+        target = (eng or self.engine).lower()
+        return {
+            "exa": "Exa AI",
+            "tavily": "Tavily AI",
+            "exa+tavily": "Exa+Tavily",
+            "duckduckgo": "DuckDuckGo",
+            "mock": "Mock",
+        }.get(target, target.upper())
+
+    def search(
+        self,
+        query: str,
+        provider: str = "auto",
+        max_results: Optional[int] = None,
+    ) -> Tuple[List[Dict[str, str]], str, str]:
+        """
+        Execute a single search query with smart routing & fallback between Exa and Tavily.
+        Returns: (results, error_message, engine_used)
+        """
+        limit = max(1, min(int(max_results or self.max_results), 12))
+        req = (provider or "auto").strip().lower()
+
+        if self.engine == "mock":
+            return self._explicit_test_mock(query), "", "mock"
+
+        if req == "exa":
+            if self.exa_api_key:
+                res, err = self._search_exa(query, max_results=limit)
+                if res and not err:
+                    return res, "", "exa"
+                if self.tavily_api_key:
+                    fb_res, fb_err = self._search_tavily(query, max_results=limit)
+                    if fb_res and not fb_err:
+                        return fb_res, "", "tavily"
+                return [], err, "exa"
+            if self.tavily_api_key:
+                res, err = self._search_tavily(query, max_results=limit)
+                return res, err, "tavily"
+
+        if req == "tavily":
+            if self.tavily_api_key:
+                res, err = self._search_tavily(query, max_results=limit)
+                if res and not err:
+                    return res, "", "tavily"
+                if self.exa_api_key:
+                    fb_res, fb_err = self._search_exa(query, max_results=limit)
+                    if fb_res and not fb_err:
+                        return fb_res, "", "exa"
+                return [], err, "tavily"
+            if self.exa_api_key:
+                res, err = self._search_exa(query, max_results=limit)
+                return res, err, "exa"
+
+        if req == "both" and self.exa_api_key and self.tavily_api_key:
+            exa_res, exa_err = self._search_exa(query, max_results=max(3, limit // 2 + 1))
+            tav_res, tav_err = self._search_tavily(query, max_results=max(3, limit // 2 + 1))
+            merged = self._dedupe_results([*exa_res, *tav_res], limit=limit)
+            if merged:
+                used = "exa+tavily" if (exa_res and tav_res) else ("exa" if exa_res else "tavily")
+                return merged, "", used
+            return [], f"Exa: {exa_err} | Tavily: {tav_err}", "exa+tavily"
+
+        # Default 'auto' routing based on configured engine
+        if self.engine == "exa+tavily":
+            if self.exa_api_key:
+                exa_res, exa_err = self._search_exa(query, max_results=limit)
+                if exa_res and len(exa_res) >= 3:
+                    return exa_res, "", "exa"
+                if self.tavily_api_key:
+                    tav_res, tav_err = self._search_tavily(query, max_results=limit)
+                    merged = self._dedupe_results([*exa_res, *tav_res], limit=limit)
+                    if merged:
+                        used = "exa+tavily" if (exa_res and tav_res) else ("tavily" if tav_res else "exa")
+                        return merged, "", used
+                    return [], f"Exa: {exa_err} | Tavily: {tav_err}", "exa+tavily"
+                return exa_res, exa_err, "exa"
+            if self.tavily_api_key:
+                res, err = self._search_tavily(query, max_results=limit)
+                return res, err, "tavily"
+
+        if self.engine == "exa" and self.exa_api_key:
+            res, err = self._search_exa(query, max_results=limit)
+            return res, err, "exa"
+
+        if self.engine == "tavily" and self.tavily_api_key:
+            res, err = self._search_tavily(query, max_results=limit)
+            return res, err, "tavily"
+
+        res, err = self._search_ddgs(query)
+        return res, err, "duckduckgo"
+
+    def extract_page(self, url: str) -> Tuple[Dict[str, str], str, str]:
+        """
+        Fetch clean page text for a public URL via Exa /contents or Tavily /extract.
+        Returns: (page_dict, error_message, engine_used)
+        """
+        clean_url = (url or "").strip()
+        if not clean_url.startswith(("http://", "https://")):
+            return {}, "URL must start with http:// or https://", "none"
+
+        if self.engine == "mock":
+            return (
+                {
+                    "url": clean_url,
+                    "title": f"[OFFLINE TEST PAGE] {clean_url}",
+                    "content": f"SIMULATED PAGE CONTENT for {clean_url}. Pricing starts at $29/mo.",
+                },
+                "",
+                "mock",
+            )
+
+        errors = []
+        if self.exa_api_key:
+            pages, err = self._fetch_exa_contents([clean_url])
+            if pages and not err:
+                return pages[0], "", "exa"
+            if err:
+                errors.append(f"Exa: {err}")
+
+        if self.tavily_api_key:
+            pages, err = self._extract_tavily([clean_url])
+            if pages and not err:
+                return pages[0], "", "tavily"
+            if err:
+                errors.append(f"Tavily: {err}")
+
+        return {}, " | ".join(errors) or "No extraction API key configured (EXA_API_KEY or TAVILY_API_KEY).", "none"
+
+    @staticmethod
+    def _dedupe_results(results: List[Dict[str, str]], limit: int) -> List[Dict[str, str]]:
+        seen = set()
+        merged: List[Dict[str, str]] = []
+        for item in results:
+            key = item.get("link", "").strip().rstrip("/").lower()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            merged.append(item)
+            if len(merged) >= limit:
+                break
+        return merged
 
     def search_batch(
         self,
@@ -48,22 +199,21 @@ class SearchTool:
         failures = []
         successful_queries = 0
         total_delay_spent = 0.0
+        engine_label = self._engine_label()
 
         for idx, q in enumerate(queries, 1):
-            if idx > 1:
+            if idx > 1 and self.max_delay > 0:
                 jitter_delay = random.uniform(self.min_delay, self.max_delay)
                 total_delay_spent += jitter_delay
 
                 if progress_callback:
-                    engine_label = "Tavily AI" if self.engine == "tavily" else "DuckDuckGo"
                     progress_callback(
                         f"⏳ [{engine_label}] Polite delay: resting {jitter_delay:.3f}s before query [{idx}/{len(queries)}]..."
                     )
                 time.sleep(jitter_delay)
 
             if progress_callback:
-                engine_badge = "[Tavily AI]" if self.engine == "tavily" else "[DuckDuckGo]"
-                progress_callback(f"🔍 {engine_badge} [{idx}/{len(queries)}] Scraping: '{q}'")
+                progress_callback(f"🔍 [{engine_label}] [{idx}/{len(queries)}] Scraping: '{q}'")
 
             results, error = self._search_single(q)
             if error:
@@ -84,27 +234,110 @@ class SearchTool:
         return all_results, metadata
 
     def _search_single(self, query: str) -> Tuple[List[Dict[str, str]], str]:
-        """Perform search query via configured engine."""
-        if self.engine == "mock":
-            return self._explicit_test_mock(query), ""
+        """Perform search query via configured engine (backward-compatible helper)."""
+        results, error, _ = self.search(query, provider="auto")
+        return results, error
 
-        if self.engine == "tavily" and self.tavily_api_key:
-            return self._search_tavily(query)
+    def _search_exa(self, query: str, max_results: Optional[int] = None) -> Tuple[List[Dict[str, str]], str]:
+        """Query Exa AI semantic/auto search API with clean highlights."""
+        try:
+            payload = {
+                "query": query,
+                "type": self.exa_search_type,
+                "numResults": max_results or self.max_results,
+                "contents": {
+                    "highlights": {
+                        "numSentences": 4,
+                        "highlightsPerUrl": 2,
+                    }
+                },
+            }
+            headers = {
+                "x-api-key": self.exa_api_key,
+                "Content-Type": "application/json",
+            }
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.post("https://api.exa.ai/search", json=payload, headers=headers)
+                if resp.status_code != 200:
+                    return [], f"Exa API HTTP {resp.status_code}: {resp.text[:150]}"
 
-        return self._search_ddgs(query)
+                data = resp.json()
+                results = []
+                for item in data.get("results", []):
+                    title = str(item.get("title") or "").strip()
+                    link = str(item.get("url") or "").strip()
+                    highlights = item.get("highlights") or []
+                    if isinstance(highlights, list) and highlights:
+                        snippet = " ... ".join(str(h).strip() for h in highlights if str(h).strip())
+                    else:
+                        snippet = str(item.get("text") or item.get("summary") or "").strip()[:800]
+                    published = str(item.get("publishedDate") or "").strip()[:20]
+                    if link and (title or snippet):
+                        results.append({
+                            "title": title or link,
+                            "snippet": snippet[:1000] or title,
+                            "link": link,
+                            "published": published,
+                            "query": query,
+                            "source_engine": "exa",
+                        })
 
-    def _search_tavily(self, query: str) -> Tuple[List[Dict[str, str]], str]:
+                if not results:
+                    return [], f"Zero search results returned by Exa for '{query}'"
+                return results, ""
+
+        except Exception as e:
+            return [], f"Exa search failed for '{query}': {str(e)}"
+
+    def _fetch_exa_contents(self, urls: List[str]) -> Tuple[List[Dict[str, str]], str]:
+        """Retrieve clean page text for URLs via Exa /contents endpoint."""
+        try:
+            payload = {
+                "ids": urls,
+                "text": {"maxCharacters": 6000},
+            }
+            headers = {
+                "x-api-key": self.exa_api_key,
+                "Content-Type": "application/json",
+            }
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.post("https://api.exa.ai/contents", json=payload, headers=headers)
+                if resp.status_code != 200:
+                    return [], f"Exa contents HTTP {resp.status_code}: {resp.text[:150]}"
+                data = resp.json()
+                pages = []
+                for item in data.get("results", []):
+                    content = str(item.get("text") or "").strip()
+                    if content:
+                        pages.append({
+                            "url": str(item.get("url") or urls[0]).strip(),
+                            "title": str(item.get("title") or "").strip(),
+                            "published": str(item.get("publishedDate") or "").strip()[:20],
+                            "content": content[:6000],
+                        })
+                if not pages:
+                    return [], "Exa contents returned empty text"
+                return pages, ""
+        except Exception as e:
+            return [], f"Exa contents failed: {str(e)}"
+
+    def _search_tavily(
+        self,
+        query: str,
+        max_results: Optional[int] = None,
+        search_depth: Optional[str] = None,
+    ) -> Tuple[List[Dict[str, str]], str]:
         """Query Tavily AI search API."""
         try:
             payload = {
                 "api_key": self.tavily_api_key,
                 "query": query,
-                "search_depth": "basic",
-                "max_results": self.max_results,
+                "search_depth": search_depth or self.tavily_search_depth,
+                "max_results": max_results or self.max_results,
                 "include_raw_content": False,
                 "time_range": "year",
             }
-            with httpx.Client(timeout=15.0) as client:
+            with httpx.Client(timeout=20.0) as client:
                 resp = client.post("https://api.tavily.com/search", json=payload)
                 if resp.status_code != 200:
                     err_info = resp.text[:150]
@@ -113,15 +346,18 @@ class SearchTool:
                 data = resp.json()
                 results = []
                 for item in data.get("results", []):
-                    title = item.get("title", "").strip()
-                    snippet = item.get("content", "").strip()
-                    link = item.get("url", "").strip()
+                    title = str(item.get("title") or "").strip()
+                    snippet = str(item.get("content") or "").strip()
+                    link = str(item.get("url") or "").strip()
+                    published = str(item.get("published_date") or "").strip()[:20]
                     if title and snippet:
                         results.append({
                             "title": title,
                             "snippet": snippet,
                             "link": link,
+                            "published": published,
                             "query": query,
+                            "source_engine": "tavily",
                         })
 
                 if not results:
@@ -130,6 +366,35 @@ class SearchTool:
 
         except Exception as e:
             return [], f"Tavily search failed for '{query}': {str(e)}"
+
+    def _extract_tavily(self, urls: List[str]) -> Tuple[List[Dict[str, str]], str]:
+        """Extract clean page content for URLs via Tavily /extract endpoint."""
+        try:
+            payload = {
+                "api_key": self.tavily_api_key,
+                "urls": urls,
+                "extract_depth": "basic",
+            }
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.post("https://api.tavily.com/extract", json=payload)
+                if resp.status_code != 200:
+                    return [], f"Tavily extract HTTP {resp.status_code}: {resp.text[:150]}"
+                data = resp.json()
+                pages = []
+                for item in data.get("results", []):
+                    content = str(item.get("raw_content") or item.get("content") or "").strip()
+                    if content:
+                        pages.append({
+                            "url": str(item.get("url") or urls[0]).strip(),
+                            "title": str(item.get("title") or "").strip(),
+                            "published": "",
+                            "content": content[:6000],
+                        })
+                if not pages:
+                    return [], "Tavily extract returned empty content"
+                return pages, ""
+        except Exception as e:
+            return [], f"Tavily extract failed: {str(e)}"
 
     def _search_ddgs(self, query: str) -> Tuple[List[Dict[str, str]], str]:
         """Query DuckDuckGo scraper with rate-limit and ISP certificate error handling."""
@@ -153,7 +418,9 @@ class SearchTool:
                                 "title": title,
                                 "snippet": snippet,
                                 "link": link,
+                                "published": "",
                                 "query": query,
+                                "source_engine": "duckduckgo",
                             })
 
                 if not results:
@@ -167,7 +434,7 @@ class SearchTool:
                 if "ioh.co.id" in err_str or "certificate" in err_str:
                     friendly_err = (
                         "Indonesian ISP blocked DuckDuckGo (DNS Hijacked to *.ioh.co.id). "
-                        "Recommendation: Add TAVILY_API_KEY in .env to bypass ISP filtering completely."
+                        "Recommendation: Add EXA_API_KEY or TAVILY_API_KEY in .env to bypass ISP filtering."
                     )
                     logger.warning(friendly_err)
                     return [], friendly_err
@@ -192,6 +459,8 @@ class SearchTool:
                 "title": f"[OFFLINE TEST DATA] Market Signal for {query}",
                 "snippet": f"SIMULATED TEST SNIPPET: Observed discussion for '{query}'. This is synthetic test data.",
                 "link": "https://test.internal.mock/synthetic-data",
+                "published": "",
                 "query": query,
+                "source_engine": "mock",
             }
         ]

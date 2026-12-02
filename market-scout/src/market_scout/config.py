@@ -119,13 +119,27 @@ class LLMConfig(BaseModel):
 
 class SearchConfig(BaseModel):
     enabled: bool = True
-    engine: str = "auto"  # auto | tavily | duckduckgo | mock
+    engine: str = "auto"  # auto | exa+tavily | exa | tavily | duckduckgo | mock
+    exa_api_key_env: str = "EXA_API_KEY"
+    exa_api_key: Optional[str] = None
+    exa_search_type: str = "auto"  # auto | fast | neural | deep
     tavily_api_key_env: str = "TAVILY_API_KEY"
     tavily_api_key: Optional[str] = None
+    tavily_search_depth: str = "advanced"  # basic | advanced
+    direct_agentic: bool = True
+    direct_max_tool_calls: int = 10
+    direct_max_turns: int = 6
     max_queries: int = 10
     max_results_per_query: int = 6
     min_delay_seconds: float = 2.5
     max_delay_seconds: float = 5.5
+
+    def get_exa_api_key(self) -> str:
+        """Resolve Exa AI API Key from direct config or environment variable."""
+        key = self.exa_api_key or os.getenv(self.exa_api_key_env) or os.getenv("EXA_API_KEY", "")
+        if "your_exa" in key or not key.strip():
+            return ""
+        return key.strip()
 
     def get_tavily_api_key(self) -> str:
         """Resolve Tavily API Key from direct config or environment variable."""
@@ -138,12 +152,34 @@ class SearchConfig(BaseModel):
     def get_effective_engine(self) -> str:
         """
         Auto-detect search engine.
-        If engine is 'auto', automatically use Tavily if TAVILY_API_KEY is found,
-        otherwise fallback to DuckDuckGo.
+        In 'auto' mode: uses 'exa+tavily' when both keys are present,
+        otherwise 'exa' or 'tavily' when one key is present, else 'duckduckgo'.
         """
-        if self.engine == "mock":
+        eng = self.engine.strip().lower()
+        if eng == "mock":
             return "mock"
-        if self.engine == "tavily" or (self.engine == "auto" and bool(self.get_tavily_api_key())):
+        has_exa = bool(self.get_exa_api_key())
+        has_tavily = bool(self.get_tavily_api_key())
+        if eng == "exa+tavily":
+            if has_exa and has_tavily:
+                return "exa+tavily"
+            if has_exa:
+                return "exa"
+            if has_tavily:
+                return "tavily"
+            return "duckduckgo"
+        if eng == "exa":
+            return "exa" if has_exa else ("tavily" if has_tavily else "duckduckgo")
+        if eng == "tavily":
+            return "tavily" if has_tavily else ("exa" if has_exa else "duckduckgo")
+        if eng == "duckduckgo":
+            return "duckduckgo"
+        # auto
+        if has_exa and has_tavily:
+            return "exa+tavily"
+        if has_exa:
+            return "exa"
+        if has_tavily:
             return "tavily"
         return "duckduckgo"
 

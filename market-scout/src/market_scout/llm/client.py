@@ -1,9 +1,11 @@
 """Universal configurable LLM Client supporting OpenRouter, OpenAI, Ollama, and Custom hosters."""
 
-import time
-import random
+import json
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+import random
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from openai import OpenAI, APIConnectionError, RateLimitError, APIStatusError
 from ..config import LLMConfig
 
@@ -128,3 +130,142 @@ class UniversalLLMClient:
                     f"LLM Unexpected error using provider '{self.config.provider}', "
                     f"host '{self.base_url}', model '{target_model}': {str(e)}"
                 ) from e
+
+    def run_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_executor: Callable[[str, Dict[str, Any]], str],
+        model: Optional[str] = None,
+        temperature: float = 0.2,
+        max_tokens: int = 12000,
+        max_turns: int = 6,
+        max_tool_calls: int = 10,
+    ) -> Tuple[str, Dict[str, Any]]:
+        """
+        Execute a fast native OpenAI-compatible tool-calling loop with parallel tool execution.
+        Returns (final_text, meta).
+        """
+        target_model = model or self.config.default_model
+        convo: List[Dict[str, Any]] = [dict(m) for m in messages]
+        total_tool_calls = 0
+        turns = 0
+
+        extra_body: Dict[str, Any] = {}
+        if "openrouter" in self.base_url:
+            extra_body["include_reasoning"] = False
+            providers = self.config.get_openrouter_providers()
+            if providers:
+                extra_body["provider"] = {
+                    "order": providers,
+                    "allow_fallbacks": True,
+                }
+
+        def _call_once(allow_tools: bool) -> Any:
+            retries = 2
+            local_extra = dict(extra_body)
+            for attempt in range(retries + 1):
+                try:
+                    call_kwargs: Dict[str, Any] = {
+                        "model": target_model,
+                        "messages": convo,
+                        "temperature": temperature,
+                        "max_tokens": max_tokens,
+                    }
+                    if allow_tools and tools:
+                        call_kwargs["tools"] = tools
+                        call_kwargs["tool_choice"] = "auto"
+                    if local_extra:
+                        call_kwargs["extra_body"] = local_extra
+
+                    response = self.client.chat.completions.create(**call_kwargs)
+                    if hasattr(response, "usage") and response.usage:
+                        self.total_prompt_tokens += getattr(response.usage, "prompt_tokens", 0) or 0
+                        self.total_completion_tokens += getattr(response.usage, "completion_tokens", 0) or 0
+                    return response
+                except (RateLimitError, APIConnectionError, APIStatusError) as exc:
+                    if attempt < retries:
+                        backoff = (2 ** attempt) + random.uniform(0.8, 2.0)
+                        logger.warning(f"LLM tool turn issue ({exc}). Retrying in {backoff:.2f}s...")
+                        local_extra = {}
+                        time.sleep(backoff)
+                    else:
+                        raise RuntimeError(
+                            f"LLM tool-calling failed using model '{target_model}': {exc}"
+                        ) from exc
+
+        for turn in range(max(1, max_turns)):
+            turns = turn + 1
+            allow_tools = (turn < max_turns - 1) and (total_tool_calls < max_tool_calls)
+            if not allow_tools and total_tool_calls > 0:
+                convo.append({
+                    "role": "user",
+                    "content": "Tool budget complete. Synthesize the final Market Intelligence Packet and ```scout-evidence JSON block now.",
+                })
+
+            response = _call_once(allow_tools=allow_tools)
+            msg = response.choices[0].message
+            tool_calls = getattr(msg, "tool_calls", None) or []
+
+            if not tool_calls or not allow_tools:
+                content = (msg.content or "").strip()
+                if not content:
+                    reasoning = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
+                    if reasoning and isinstance(reasoning, str):
+                        content = reasoning.strip()
+                if not content:
+                    raise RuntimeError("LLM tool-calling loop ended with empty final response.")
+                return content, {"turns": turns, "tool_calls_count": total_tool_calls}
+
+            convo.append({
+                "role": "assistant",
+                "content": msg.content or "",
+                "tool_calls": [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.function.name,
+                            "arguments": tc.function.arguments or "{}",
+                        },
+                    }
+                    for tc in tool_calls
+                ],
+            })
+
+            # Execute tool calls in parallel while respecting max_tool_calls budget
+            scheduled: List[Tuple[Any, bool]] = []
+            for tc in tool_calls:
+                if total_tool_calls < max_tool_calls:
+                    total_tool_calls += 1
+                    scheduled.append((tc, True))
+                else:
+                    scheduled.append((tc, False))
+
+            def _exec_item(item: Tuple[Any, bool]) -> Tuple[str, str]:
+                tc_obj, allowed = item
+                if not allowed:
+                    return tc_obj.id, json.dumps({"error": "Tool call budget reached. Produce the final packet now."})
+                raw_args = tc_obj.function.arguments or "{}"
+                try:
+                    parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+                    if not isinstance(parsed_args, dict):
+                        parsed_args = {}
+                except json.JSONDecodeError:
+                    parsed_args = {}
+                try:
+                    return tc_obj.id, tool_executor(tc_obj.function.name, parsed_args)
+                except Exception as exc:
+                    return tc_obj.id, json.dumps({"error": str(exc)})
+
+            with ThreadPoolExecutor(max_workers=min(4, max(1, len(scheduled)))) as pool:
+                results = list(pool.map(_exec_item, scheduled))
+
+            for tc_id, output_str in results:
+                convo.append({
+                    "role": "tool",
+                    "tool_call_id": tc_id,
+                    "content": output_str,
+                })
+
+        raise RuntimeError("LLM tool-calling loop exceeded max_turns without producing a final answer.")

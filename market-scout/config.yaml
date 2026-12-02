@@ -41,15 +41,20 @@ llm:
   # E.g. "Anthropic,Together,DeepInfra" or leave empty for OpenRouter auto-routing.
   openrouter_providers: ""
 
-# 3. Deep Multi-Vector Web Search
-# Supports Tavily AI (official API) and DuckDuckGo (free fallback).
-# Recommendation: Set to "auto" to automatically use Tavily if TAVILY_API_KEY is detected in .env.
+# 3. Deep Multi-Vector & Agentic Web Search (Exa AI + Tavily AI + DuckDuckGo)
+# Recommendation: Set engine to "auto" and configure EXA_API_KEY and/or TAVILY_API_KEY in .env.
+# In "direct" workflow mode, direct_agentic uses native LLM tool-calling with parallel Exa/Tavily calls.
 search:
   enabled: true
-  engine: "auto" # auto | tavily | duckduckgo | mock
-  max_queries: 13 # Number of search query vectors (Reddit, Reviews, Pricing, Trends, HN, GitHub, Post-Mortems)
+  engine: "auto" # auto | exa+tavily | exa | tavily | duckduckgo | mock
+  exa_search_type: "auto" # auto | fast | neural | deep
+  tavily_search_depth: "advanced" # basic | advanced
+  direct_agentic: true
+  direct_max_tool_calls: 10
+  direct_max_turns: 6
+  max_queries: 13 # Fallback static vector count when not using agentic tool-calling
   max_results_per_query: 6 # Snippets harvested per query
-  # Polite randomized jitter between requests (human-like behavior)
+  # Polite randomized jitter between requests (mainly for DuckDuckGo fallback)
   min_delay_seconds: 2.5
   max_delay_seconds: 5.5
 

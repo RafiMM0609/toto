@@ -200,17 +200,27 @@ def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[st
         "level": llm_level,
     })
 
-    # 6. Tavily key (recommended for legacy/fallback search)
+    # 6. Exa AI & Tavily keys (for fast Direct Agentic search & fallback)
+    exa_key = config.search.get_exa_api_key()
+    has_exa = bool(exa_key and len(exa_key) > 5)
+    checks.append({
+        "id": "exa",
+        "name": "Exa AI Key (Direct/Fallback)",
+        "detail": "Key detected ($10/mo free semantic search + contents)" if has_exa else "Not set (Optional; add EXA_API_KEY for fast Direct Agentic search)",
+        "passed": True,
+        "level": "pass" if has_exa else "info",
+    })
+
     tavily_key = config.search.get_tavily_api_key()
     has_tavily = bool(tavily_key and len(tavily_key) > 5)
     tavily_detail = (
-        "Key detected"
+        "Key detected (search + URL extract)"
         if has_tavily
-        else "Not set (DuckDuckGo fallback for legacy/direct mode)"
+        else "Not set (DuckDuckGo fallback if Exa is also unset)"
     )
     checks.append({
         "id": "tavily",
-        "name": "Tavily AI Key (Fallback/Direct)",
+        "name": "Tavily AI Key (Direct/Fallback)",
         "detail": tavily_detail,
         "passed": True,
         "level": "pass" if has_tavily else "info",
@@ -220,13 +230,21 @@ def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[st
     engine = config.search.get_effective_engine()
     acp_primary_ok = acp_needed and bool(acp_probe.get("available")) and (not check_search or live_level == "pass")
     try:
-        st = SearchTool(engine=engine, max_results=1, tavily_api_key=tavily_key)
+        st = SearchTool(
+            engine=engine,
+            max_results=1,
+            tavily_api_key=tavily_key,
+            exa_api_key=exa_key,
+            exa_search_type=config.search.exa_search_type,
+            tavily_search_depth=config.search.tavily_search_depth,
+        )
         t0 = time.time()
         results, err = st._search_single("market research software trends")
         latency = time.time() - t0
         search_ok = bool(results and not err)
         if search_ok:
-            search_detail = f"Engine: {engine.upper()} ({latency:.2f}s latency)"
+            agentic_suffix = " · Agentic Tool-Calling ON" if (config.search.direct_agentic and engine in {"exa", "tavily", "exa+tavily"}) else ""
+            search_detail = f"Engine: {engine.upper()} ({latency:.2f}s latency){agentic_suffix}"
             search_level = "pass"
             search_passed = True
         else:
@@ -242,7 +260,7 @@ def run_diagnostics(config: AppConfig, *, check_search: bool = False) -> Dict[st
                 search_detail = f"Failed ({engine}): {base_msg}"
                 search_level = "fail"
                 search_passed = False
-                recommendations.append("Set TAVILY_API_KEY in .env to enable reliable fallback search.")
+                recommendations.append("Set EXA_API_KEY and/or TAVILY_API_KEY in .env for fast, reliable search.")
     except Exception as exc:
         search_passed = acp_primary_ok
         search_level = "warn" if search_passed else "fail"

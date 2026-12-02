@@ -216,6 +216,8 @@ def _sanitize_config(cfg: AppConfig) -> Dict[str, Any]:
         "search": {
             "engine": cfg.search.get_effective_engine(),
             "max_queries": cfg.search.max_queries,
+            "direct_agentic": cfg.search.direct_agentic,
+            "has_exa_key": bool(cfg.search.get_exa_api_key()),
             "has_tavily_key": bool(cfg.search.get_tavily_api_key()),
         },
         "acp": {
