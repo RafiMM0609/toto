@@ -23,7 +23,7 @@ from market_scout.db.ledger import ResearchLedger
 from market_scout.pipeline import MarketScoutPipeline
 from market_scout.schemas.contracts import CriticEvaluationSchema, ICEActionItem, PainPointOpportunityItem
 from market_scout.ui.terminal import TerminalDashboard, render_doctor_view, render_history_view
-from market_scout.ui.web import MarketScoutWebServer
+from market_scout.ui.web import MarketScoutWebServer, RunManager
 from rich.console import Console
 
 
@@ -366,6 +366,39 @@ class TestHybridAgentsAndPipeline(unittest.TestCase):
         self.assertEqual(fb_meta["fallback_from"], "opencode-acp")
         self.assertTrue(any(e["type"] == "warning" for e in events))
         self.assertIn("Legacy summary packet", fb_packet)
+
+    def test_all_acp_scout_fallback_keeps_synthesis_on_acp(self) -> None:
+        market = MarketConfig(niche="Company websites", target_audience="Small businesses", competitors=["Example"], keywords=["Web design"])
+        llm = LLMConfig(api_key="")
+        search = SearchConfig(engine="mock", max_queries=1, min_delay_seconds=0.0, max_delay_seconds=0.0)
+        llm_client, acp_client = MagicMock(), MagicMock()
+        acp_client.run_prompt.side_effect = [ACPError("Scout timed out."), ACPResult(text="ACP fallback summary")]
+        scout = ScoutAgent(market, llm, search, llm_client, ACPConfig(provider="agy", workflow_mode="all_acp"), acp_client)
+
+        packet, meta = scout.run()
+
+        self.assertIn("ACP fallback summary", packet)
+        self.assertEqual(meta["fallback_from"], "agy-acp")
+        calls = acp_client.run_prompt.call_args_list
+        self.assertEqual([call.kwargs["allow_web_tools"] for call in calls], [True, False])
+        self.assertIn("RAW EVIDENCE EXCERPTS", calls[-1].kwargs["prompt"])
+        llm_client.generate.assert_not_called()
+
+    def test_scout_failure_is_attributed_to_scout_in_dashboard(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = AppConfig(output=OutputConfig(reports_dir=directory))
+            pipeline = MarketScoutPipeline(config)
+            manager = RunManager()
+            with patch.object(pipeline.scout, "run", side_effect=ACPError("Scout timed out.")):
+                with self.assertRaisesRegex(ACPError, "Scout timed out"):
+                    pipeline.run(event_callback=manager.on_event, quiet_console=True)
+
+            snapshot = manager.snapshot()
+            self.assertEqual(snapshot["status"], "failed")
+            self.assertEqual(snapshot["stages"]["scout"]["status"], "FAILED")
+            self.assertEqual(snapshot["stages"]["scout"]["detail"], "Scout timed out.")
+            self.assertIsNotNone(snapshot["stages"]["scout"]["elapsed"])
+            self.assertEqual(snapshot["events"][-1]["stage"], "scout")
 
     def test_critic_json_extraction_and_retry(self) -> None:
         llm_client = MagicMock()

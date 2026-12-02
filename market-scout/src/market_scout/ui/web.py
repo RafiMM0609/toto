@@ -140,7 +140,11 @@ class RunManager:
                 self.status = "failed"
                 self.last_error = str(data.get("error") or msg)
                 if stage in self.stages:
-                    self.stages[stage]["status"] = "FAILED"
+                    st = self.stages[stage]
+                    st["status"] = "FAILED"
+                    st["detail"] = self.last_error
+                    if st["started_at"] is not None:
+                        st["elapsed"] = round(now_mono - st["started_at"], 1)
 
             self.events.append(event)
             if len(self.events) > 400:

@@ -86,12 +86,19 @@ class MarketScoutPipeline:
             dashboard = TerminalDashboard(console=console, config=self.config)
             dashboard.start(run_uuid=run_uuid)
 
+        active_stage = ""
+
         def emit(
             ev_type: str,
             stage: str = "",
             message: str = "",
             data: Optional[Dict[str, Any]] = None,
         ) -> None:
+            nonlocal active_stage
+            if ev_type == "stage_start":
+                active_stage = stage
+            elif ev_type == "stage_complete" and stage == active_stage:
+                active_stage = ""
             payload: Dict[str, Any] = {
                 "type": ev_type,
                 "stage": stage,
@@ -335,7 +342,7 @@ class MarketScoutPipeline:
                 "crash_path": str(crash_path.resolve()),
                 "duration_seconds": duration_seconds,
             }
-            emit("pipeline_error", message=str(e), data=error_data)
+            emit("pipeline_error", stage=active_stage, message=str(e), data=error_data)
             raise e
         finally:
             if dashboard is not None:
