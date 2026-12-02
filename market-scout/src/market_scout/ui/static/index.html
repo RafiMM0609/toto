@@ -3,346 +3,225 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Market Scout — Hybrid ACP Intelligence Console</title>
+  <title>Market Scout</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --bg-elev: #121826;
-      --bg-card: #161f31;
-      --bg-input: #0e1420;
-      --border: #25324a;
-      --text: #e6edf7;
-      --muted: #8ea0bd;
-      --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.14);
-      --green: #34d399;
-      --green-soft: rgba(52, 211, 153, 0.15);
-      --amber: #fbbf24;
-      --amber-soft: rgba(251, 191, 36, 0.15);
-      --red: #f87171;
-      --red-soft: rgba(248, 113, 113, 0.15);
-      --purple: #a78bfa;
-      --purple-soft: rgba(167, 139, 250, 0.16);
-      --radius: 12px;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color-scheme: dark;
+      --bg: #151716;
+      --bg-elev: #1b1e1c;
+      --bg-card: #1b1e1c;
+      --bg-input: #202421;
+      --border: #3a443d;
+      --text: #f1f4f0;
+      --muted: #aab7ad;
+      --accent: #bde0c7;
+      --accent-text: #17291e;
+      --accent-soft: #293a2f;
+      --green: #bde0c7;
+      --green-soft: #293a2f;
+      --amber: #edd19b;
+      --amber-soft: #3a3122;
+      --red: #f0ad93;
+      --red-soft: #3b2823;
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: Inter, system-ui, -apple-system, sans-serif;
     }
 
     html[data-theme="light"] {
-      --bg: #f3f6fb;
-      --bg-elev: #ffffff;
-      --bg-card: #ffffff;
-      --bg-input: #f8fafc;
-      --border: #dce4f0;
-      --text: #131c2e;
-      --muted: #5a6c87;
-      --accent: #0284c7;
-      --accent-soft: rgba(2, 132, 199, 0.10);
-      --green: #059669;
-      --green-soft: rgba(5, 150, 105, 0.12);
-      --amber: #d97706;
-      --amber-soft: rgba(217, 119, 6, 0.12);
-      --red: #dc2626;
-      --red-soft: rgba(220, 38, 38, 0.10);
-      --purple: #7c3aed;
-      --purple-soft: rgba(124, 58, 237, 0.10);
+      color-scheme: light;
+      --bg: #fcfcfa;
+      --bg-elev: #fff;
+      --bg-card: #fff;
+      --bg-input: #fff;
+      --border: #d8dfd8;
+      --text: #17211b;
+      --muted: #55645a;
+      --accent: #244b36;
+      --accent-text: #fff;
+      --accent-soft: #e7efe8;
+      --green: #285339;
+      --green-soft: #e7efe8;
+      --amber: #72531e;
+      --amber-soft: #f7efdc;
+      --red: #8f3e28;
+      --red-soft: #f9ebe4;
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
-      font-family: var(--sans);
       background: var(--bg);
       color: var(--text);
+      font-family: var(--sans);
       line-height: 1.5;
     }
+    button { font: inherit; }
+    button:not(:disabled), summary { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
+    header { border-bottom: 1px solid var(--border); }
+    .header-inner {
+      max-width: 1140px;
+      min-height: 56px;
+      margin: auto;
+      padding-inline: clamp(12px, 4vw, 24px);
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 12px 24px;
-      background: var(--bg-elev);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand {
-      display: flex;
       align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: -0.01em;
-    }
-
-    .brand-badge {
-      padding: 3px 9px;
-      font-size: 11px;
-      font-weight: 600;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-
-    nav.tabs {
-      display: flex;
-      gap: 6px;
       flex-wrap: wrap;
+      gap: 0 12px;
     }
-
-    .tab-btn {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      padding: 7px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .tab-btn:hover { color: var(--text); background: var(--bg-card); }
-    .tab-btn.active {
-      color: var(--accent);
-      background: var(--accent-soft);
-      border-color: rgba(56, 189, 248, 0.35);
-    }
-
-    .header-actions {
+    .brand { font-size: 15px; font-weight: 700; white-space: nowrap; }
+    nav.tabs { display: flex; align-items: center; gap: clamp(4px, 2vw, 16px); }
+    .tab-btn, .settings-menu summary {
       display: flex;
       align-items: center;
-      gap: 10px;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
+      min-height: 44px;
+      padding: 0 3px;
+      background: none;
+      border: 0;
       color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
     }
-    .status-pill.running { color: var(--amber); background: var(--amber-soft); border-color: rgba(251,191,36,0.4); }
-    .status-pill.completed { color: var(--green); background: var(--green-soft); border-color: rgba(52,211,153,0.4); }
-    .status-pill.failed { color: var(--red); background: var(--red-soft); border-color: rgba(248,113,113,0.4); }
-
-    .dot {
-      width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+    .tab-btn.active, .settings-menu:has(.active) summary { color: var(--text); font-weight: 700; }
+    .tab-btn:hover, .settings-menu summary:hover { color: var(--text); }
+    .settings-menu { position: relative; }
+    .settings-menu summary { list-style: none; }
+    .settings-menu summary::-webkit-details-marker { display: none; }
+    .settings-items {
+      position: absolute;
+      z-index: 2;
+      inset-inline-end: 0;
+      top: 100%;
+      width: 174px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+      padding: 5px 10px;
+      box-shadow: 0 8px 20px rgb(0 0 0 / 12%);
     }
-    .running .dot { animation: pulse 1.2s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.25} }
+    .settings-items button { width: 100%; text-align: left; }
 
     main {
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 20px 24px 40px;
+      max-width: 1140px;
+      margin: auto;
+      padding: clamp(20px, 5vw, 45px) clamp(12px, 4vw, 24px) 36px;
     }
-
     .view { display: none; }
     .view.active { display: block; }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 390px 1fr;
-      gap: 18px;
-      align-items: start;
+    .view > h1, .research-column h1 {
+      margin: 0 0 20px;
+      font-size: clamp(24px, 4vw, 32px);
+      line-height: 1.17;
+      letter-spacing: -.04em;
     }
-    @media (max-width: 980px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-
+    .research-column { max-width: 540px; margin-inline: auto; }
     .card {
+      min-width: 0;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px;
+      padding: clamp(12px, 3vw, 18px);
     }
-    .card h2, .card h3 {
-      margin: 0 0 12px;
-      font-size: 15px;
-      font-weight: 700;
-    }
-
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 5px;
-      margin-top: 12px;
-    }
-    label:first-of-type { margin-top: 0; }
-
-    input[type="text"], select {
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    form { display: grid; gap: 14px; }
+    label { display: grid; gap: 5px; min-width: 0; font-size: 13px; font-weight: 600; }
+    input, textarea, select {
       width: 100%;
-      padding: 9px 11px;
-      border-radius: 8px;
+      min-width: 0;
+      min-height: 44px;
+      padding: 9px 10px;
       border: 1px solid var(--border);
+      border-radius: 8px;
       background: var(--bg-input);
       color: var(--text);
-      font-size: 13px;
-      font-family: var(--sans);
-      outline: none;
+      font: 400 16px/1.4 var(--sans);
     }
-    input[type="text"]:focus, select:focus {
-      border-color: var(--accent);
-    }
-
-    .mode-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-    .mode-opt {
-      padding: 8px 6px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg-input);
+    textarea { min-height: 75px; resize: vertical; }
+    summary {
+      min-height: 44px;
+      align-content: center;
       color: var(--muted);
-      text-align: center;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: 600;
-      transition: all 0.15s ease;
+      font-size: 13px;
+      overflow-wrap: anywhere;
     }
-    .mode-opt small { display: block; font-size: 10px; font-weight: 400; opacity: 0.85; margin-top: 2px; }
-    .mode-opt.selected {
-      color: var(--accent);
-      background: var(--accent-soft);
-      border-color: var(--accent);
-    }
-
+    .option-fields { display: grid; gap: 12px; padding-block: 2px 8px; }
+    .option-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .btn {
       display: inline-flex;
-      align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 9px 15px;
-      border-radius: 8px;
+      align-items: center;
+      min-height: 44px;
+      padding: 8px 12px;
       border: 1px solid var(--border);
+      border-radius: 8px;
       background: var(--bg-elev);
       color: var(--text);
       font-size: 13px;
       font-weight: 600;
-      cursor: pointer;
     }
-    .btn:hover { border-color: var(--accent); }
+    .btn:hover:not(:disabled) { border-color: var(--accent); }
     .btn-primary {
-      width: 100%;
-      margin-top: 16px;
-      padding: 11px 16px;
       background: var(--accent);
-      color: #06121d;
       border-color: var(--accent);
+      color: var(--accent-text);
       font-weight: 700;
     }
-    .btn-primary:hover { filter: brightness(1.08); }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .stepper {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    @media (max-width: 720px) { .stepper { grid-template-columns: repeat(2, 1fr); } }
-
-    .step-box {
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg-input);
-    }
-    .step-box.RUNNING, .step-box.REVISING { border-color: var(--amber); background: var(--amber-soft); }
-    .step-box.DONE { border-color: var(--green); background: var(--green-soft); }
-    .step-box.FALLBACK { border-color: var(--amber); }
-    .step-box.FAILED { border-color: var(--red); background: var(--red-soft); }
-
-    .step-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-    .step-badge {
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 999px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-    }
-    .step-detail {
-      font-size: 11px;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .metrics-bar {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .metrics-bar span strong { color: var(--text); }
-
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    #launch-btn { width: 100%; min-height: 46px; font-size: 15px; }
+    .run-panel { border-top: 1px solid var(--border); margin-top: 21px; padding-top: 15px; }
+    .run-line { margin: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+    .run-message { margin: 5px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .run-line[data-status="failed"], .form-error { color: var(--red); }
+    .form-error { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+    .run-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .run-log { margin-top: 4px; }
+    .stepper { display: grid; gap: 6px; margin-bottom: 10px; }
+    .step-box { display: grid; gap: 2px; }
+    .step-top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 650; }
+    .step-badge, .step-detail, .metrics-bar { color: var(--muted); font-size: 12px; }
+    .step-detail, #m-coverage { overflow-wrap: anywhere; }
+    .metrics-bar { display: flex; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+    .metrics-bar strong { color: var(--text); }
+    #m-coverage { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
     .feed {
-      height: 360px;
       overflow-y: auto;
+      max-height: 240px;
       background: var(--bg-input);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      font-family: var(--mono);
-      font-size: 12px;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: 12px/1.5 var(--mono);
     }
-    .feed-row {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-      padding: 4px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.03);
-    }
-    .feed-ts { color: var(--muted); flex-shrink: 0; font-size: 11px; }
-    .pill {
-      flex-shrink: 0;
-      padding: 1px 6px;
-      border-radius: 5px;
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
-    .pill.websearch { background: var(--accent-soft); color: var(--accent); }
-    .pill.webfetch { background: var(--green-soft); color: var(--green); }
-    .pill.stage { background: var(--purple-soft); color: var(--purple); }
-    .pill.audit { background: var(--amber-soft); color: var(--amber); }
-    .pill.warn { background: var(--amber-soft); color: var(--amber); }
+    .feed-row { display: flex; align-items: flex-start; gap: 7px; padding: 4px 0; }
+    .feed-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+    .feed-ts { color: var(--muted); flex-shrink: 0; }
+    .pill { flex-shrink: 0; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 650; }
+    .pill.websearch, .pill.webfetch, .pill.stage, .pill.info { color: var(--muted); }
+    .pill.warn, .pill.audit { background: var(--amber-soft); color: var(--amber); }
     .pill.error { background: var(--red-soft); color: var(--red); }
     .pill.done { background: var(--green-soft); color: var(--green); }
-    .pill.info { background: var(--bg-card); color: var(--muted); }
+    .section-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .section-toolbar h2 { margin: 0; }
+    .subtle { color: var(--muted); font-size: 13px; }
+    .table-scroll { overflow-x: auto; }
+    .report-actions { margin-left: auto; }
+    .report-actions .btn { margin-bottom: 4px; }
 
     /* Reports Library */
     .reports-layout {
       display: grid;
-      grid-template-columns: 320px 1fr;
+      grid-template-columns: minmax(0, 270px) minmax(0, 1fr);
       gap: 18px;
       align-items: start;
     }
-    @media (max-width: 960px) { .reports-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 720px) {
+      .reports-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .report-list { max-height: 200px; }
+    }
 
     .report-list {
       max-height: 75vh;
@@ -364,7 +243,7 @@
       border-color: var(--accent);
       background: var(--accent-soft);
     }
-    .report-item .title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+    .report-item .title { font-size: 13px; font-weight: 700; margin-bottom: 3px; overflow-wrap: anywhere; }
     .report-item .meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
 
     .report-toolbar {
@@ -376,6 +255,7 @@
       padding-bottom: 12px;
       margin-bottom: 14px;
       border-bottom: 1px solid var(--border);
+      overflow-wrap: anywhere;
     }
 
     .markdown-body {
@@ -383,7 +263,9 @@
       overflow-y: auto;
       padding-right: 6px;
       font-size: 14px;
+      overflow-wrap: anywhere;
     }
+    @media (max-width: 720px) { .markdown-body { max-height: none; } }
     .markdown-body h1 { font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
     .markdown-body h2 { font-size: 16px; margin-top: 22px; color: var(--accent); }
     .markdown-body h3 { font-size: 14px; margin-top: 16px; }
@@ -431,16 +313,11 @@
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
+      gap: 10px 16px;
       margin-bottom: 16px;
     }
     @media (max-width: 780px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-    .kpi-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-    }
+    .kpi-card { min-width: 0; }
     .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
     .kpi-val { font-size: 24px; font-weight: 800; margin-top: 4px; }
 
@@ -458,7 +335,7 @@
 
     .doctor-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
       gap: 12px;
       margin-top: 14px;
     }
@@ -468,6 +345,7 @@
       border: 1px solid var(--border);
       background: var(--bg-input);
     }
+    .doc-card { overflow-wrap: anywhere; }
     .doc-card-head {
       display: flex;
       justify-content: space-between;
@@ -480,171 +358,167 @@
 </head>
 <body>
   <header>
-    <div class="brand">
-      <span>🛰️ Market Scout</span>
-      <span class="brand-badge">Hybrid ACP Console</span>
-    </div>
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="mission">Live Mission</button>
-      <button class="tab-btn" data-tab="reports">Reports Library</button>
-      <button class="tab-btn" data-tab="ledger">Execution Ledger</button>
-      <button class="tab-btn" data-tab="doctor">System Doctor</button>
-    </nav>
-    <div class="header-actions">
-      <div id="global-status-pill" class="status-pill"><span class="dot"></span><span id="global-status-text">IDLE</span></div>
-      <button id="theme-toggle" class="btn" title="Toggle light/dark theme">🌓</button>
+    <div class="header-inner">
+      <span class="brand">Market Scout</span>
+      <nav class="tabs" aria-label="Main navigation">
+        <button class="tab-btn active" data-tab="mission" aria-current="page">Research</button>
+        <button class="tab-btn" data-tab="reports">Reports</button>
+        <details class="settings-menu" id="settings-menu">
+          <summary>Settings</summary>
+          <div class="settings-items">
+            <button class="tab-btn" data-tab="ledger">Run history</button>
+            <button class="tab-btn" data-tab="doctor">Diagnostics</button>
+            <button id="theme-toggle" class="tab-btn">Light theme</button>
+          </div>
+        </details>
+      </nav>
     </div>
   </header>
 
   <main>
-    <!-- TAB 1: LIVE MISSION -->
     <section id="tab-mission" class="view active">
-      <div class="grid-2">
-        <div class="card">
-          <h2>🚀 Launch Research Cycle</h2>
-          <form id="launch-form">
-            <label for="f-niche">Target Niche or Product</label>
-            <input id="f-niche" type="text" required placeholder="e.g. AI Coding Agents" />
+      <div class="research-column">
+        <h1>Research</h1>
+        <form id="launch-form">
+          <label>Research target
+            <textarea id="f-niche" required rows="2" placeholder="e.g. E-commerce brands that need WhatsApp support"></textarea>
+          </label>
 
-            <label for="f-competitors">Competitors (optional, auto-discovered if empty)</label>
-            <input id="f-competitors" type="text" placeholder="e.g. Cursor, Windsurf, Aider" />
+          <label>Region
+            <input id="f-geo" type="text" placeholder="Global">
+          </label>
 
-            <label for="f-geo">Geography</label>
-            <input id="f-geo" type="text" placeholder="Global" />
-
-            <label for="f-platform">Showoff Distribution Platform</label>
-            <select id="f-platform">
-              <option value="x">X (Twitter Thread)</option>
-              <option value="linkedin">LinkedIn (Executive Post & Carousel)</option>
-              <option value="general">General (Multi-Channel)</option>
-            </select>
-
-            <label>Workflow Execution Mode</label>
-            <div class="mode-grid" id="mode-selector">
-              <div class="mode-opt selected" data-mode="hybrid">Hybrid<small>ACP Scout + API</small></div>
-              <div class="mode-opt" data-mode="all_acp">All ACP<small>Provider for all agents</small></div>
-              <div class="mode-opt" data-mode="direct">Direct<small>Legacy Search</small></div>
+          <details id="research-options">
+            <summary>Research options <span id="options-summary" class="subtle"></span></summary>
+            <div class="option-fields">
+              <div class="option-pair">
+                <label>Scout provider
+                  <select id="f-scout-provider"></select>
+                </label>
+                <label>Workflow
+                  <select id="f-mode">
+                    <option value="hybrid">Hybrid</option>
+                    <option value="all_acp">All ACP</option>
+                    <option value="direct">Direct</option>
+                  </select>
+                </label>
+              </div>
+              <label>Competitors
+                <input id="f-competitors" type="text" placeholder="Optional, comma-separated">
+              </label>
+              <label>Scout model
+                <input id="f-acp-model" type="text" list="scout-models" placeholder="Provider default">
+              </label>
+              <datalist id="scout-models"></datalist>
+              <label>Report distribution
+                <select id="f-platform">
+                  <option value="x">X</option>
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="general">General</option>
+                </select>
+              </label>
             </div>
+          </details>
 
-            <label for="f-scout-provider">Scout Provider</label>
-            <select id="f-scout-provider"></select>
-            <label for="f-acp-model">Scout Model (optional)</label>
-            <input id="f-acp-model" type="text" list="scout-models" placeholder="Provider default" />
-            <datalist id="scout-models"></datalist>
+          <button id="launch-btn" class="btn btn-primary" type="submit" disabled>Start research</button>
+          <p id="launch-error" class="form-error" role="alert" hidden></p>
+        </form>
 
-            <button id="launch-btn" class="btn btn-primary" type="submit">Start Autonomous Research</button>
-          </form>
-        </div>
-
-        <div class="card">
-          <h2>⚙️ Live Pipeline & ACP Tool Stream</h2>
-          <div class="stepper" id="stepper">
-            <div class="step-box" data-stage="scout">
-              <div class="step-top"><span>1. Scout</span><span class="step-badge">PENDING</span></div>
-              <div class="step-detail">Waiting</div>
-            </div>
-            <div class="step-box" data-stage="validator">
-              <div class="step-top"><span>2. Validator</span><span class="step-badge">PENDING</span></div>
-              <div class="step-detail">Waiting</div>
-            </div>
-            <div class="step-box" data-stage="analyst">
-              <div class="step-top"><span>3. Analyst</span><span class="step-badge">PENDING</span></div>
-              <div class="step-detail">Waiting</div>
-            </div>
-            <div class="step-box" data-stage="critic">
-              <div class="step-top"><span>4. Critic</span><span class="step-badge">PENDING</span></div>
-              <div class="step-detail">Waiting</div>
-            </div>
-            <div class="step-box" data-stage="compile">
-              <div class="step-top"><span>5. Compile</span><span class="step-badge">PENDING</span></div>
-              <div class="step-detail">Waiting</div>
-            </div>
+        <div id="run-panel" class="run-panel" hidden>
+          <p class="run-line" id="run-line" role="status" aria-atomic="true"></p>
+          <p class="run-message" id="run-message" hidden></p>
+          <div class="run-actions" id="run-actions" hidden>
+            <button class="btn" id="open-latest-report" hidden>Open report</button>
+            <button class="btn" id="open-run-diagnostics" hidden>Open diagnostics</button>
           </div>
-
-          <div class="metrics-bar">
-            <span>Mode: <strong id="m-mode">-</strong></span>
-            <span>Scout: <strong id="m-provider">-</strong></span>
-            <span>Source matches: <strong id="m-sources">-</strong></span>
-            <span>Audit Score: <strong id="m-score">-/10</strong></span>
-            <span>Revisions: <strong id="m-rev">0</strong></span>
-            <span id="m-report-link-wrap" style="display:none">
-              <button class="btn" style="padding:3px 9px;font-size:11px" id="open-latest-report">Open Report →</button>
-            </span>
-          </div>
-          <div id="m-coverage" hidden></div>
-
-          <div id="live-feed" class="feed">
-            <div class="feed-row"><span class="feed-ts">--:--:--</span><span class="pill info">ready</span><span>Waiting for mission launch...</span></div>
-          </div>
+          <details class="run-log">
+            <summary>Run details</summary>
+            <div class="stepper" id="stepper"></div>
+            <div class="metrics-bar">
+              <span>Mode: <strong id="m-mode">—</strong></span>
+              <span>Scout: <strong id="m-provider">—</strong></span>
+              <span>Source matches: <strong id="m-sources">—</strong></span>
+              <span>Audit score: <strong id="m-score">—</strong></span>
+              <span>Revisions: <strong id="m-rev">0</strong></span>
+            </div>
+            <p id="m-coverage" hidden></p>
+            <div id="live-feed" class="feed"></div>
+          </details>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: REPORTS LIBRARY -->
+    <!-- Reports -->
     <section id="tab-reports" class="view">
+      <h1>Reports</h1>
       <div class="reports-layout">
         <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <h2 style="margin:0">📚 Reports</h2>
+          <div class="section-toolbar">
+            <h2>Saved reports</h2>
             <button id="refresh-reports" class="btn" style="padding:5px 10px;font-size:12px">Refresh</button>
           </div>
           <div id="report-list" class="report-list"></div>
         </div>
         <div class="card">
-          <div class="report-toolbar">
+          <div class="report-toolbar" id="report-toolbar" hidden>
             <div>
               <strong id="active-report-title">Select a report</strong>
               <div id="active-report-meta" style="font-size:12px;color:var(--muted)"></div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button id="toggle-raw-btn" class="btn" style="font-size:12px">Raw MD</button>
-              <button id="copy-showoff-btn" class="btn" style="font-size:12px">Copy Showoff Kit</button>
-              <button id="copy-md-btn" class="btn" style="font-size:12px">Copy Full MD</button>
-              <button id="download-md-btn" class="btn" style="font-size:12px">Download .md</button>
-            </div>
+            <details class="report-actions" id="report-actions" hidden>
+              <summary>Report actions</summary>
+              <button id="toggle-raw-btn" class="btn" style="font-size:12px">View Markdown</button>
+              <button id="copy-showoff-btn" class="btn" style="font-size:12px">Copy distribution kit</button>
+              <button id="copy-md-btn" class="btn" style="font-size:12px">Copy full report</button>
+              <button id="download-md-btn" class="btn">Download Markdown</button>
+            </details>
           </div>
           <div id="report-viewer" class="markdown-body">
-            <p style="color:var(--muted)">Choose a report from the list on the left to inspect matrices, ICE priorities, and the distribution kit.</p>
+            <p class="subtle">Select a saved report.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 3: EXECUTION LEDGER -->
+    <!-- Run history -->
     <section id="tab-ledger" class="view">
+      <h1>Run history</h1>
       <div class="kpi-grid">
         <div class="kpi-card"><div class="kpi-label">Total Runs</div><div id="kpi-total" class="kpi-val">0</div></div>
         <div class="kpi-card"><div class="kpi-label">Success Rate</div><div id="kpi-rate" class="kpi-val">0%</div></div>
         <div class="kpi-card"><div class="kpi-label">Avg Audit Score</div><div id="kpi-score" class="kpi-val">0/10</div></div>
         <div class="kpi-card"><div class="kpi-label">Direct LLM Tokens</div><div id="kpi-tokens" class="kpi-val">0</div></div>
       </div>
-      <div class="card" style="overflow-x:auto">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <h2 style="margin:0">📊 Execution Audit Ledger</h2>
+      <div class="card">
+        <div class="section-toolbar">
+          <h2>Recent runs</h2>
           <button id="refresh-ledger" class="btn" style="padding:5px 10px;font-size:12px">Refresh</button>
         </div>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>ID</th><th>Started</th><th>Niche</th><th>Mode</th><th>Engine</th><th>Status</th><th>Score</th><th>Calls</th><th>Source matches</th><th>Time</th><th>Tokens</th><th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="ledger-tbody"></tbody>
-        </table>
+        <div class="table-scroll" role="region" aria-label="Recent runs" tabindex="0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th><th>Started</th><th>Niche</th><th>Mode</th><th>Engine</th><th>Status</th><th>Score</th><th>Calls</th><th>Source matches</th><th>Time</th><th>Tokens</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- TAB 4: SYSTEM DOCTOR -->
+    <!-- Diagnostics -->
     <section id="tab-doctor" class="view">
+      <h1>Diagnostics</h1>
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div class="section-toolbar">
           <div>
-            <h2 style="margin:0">🩺 System Health & Scout Provider</h2>
+            <h2>Provider status</h2>
             <div id="doctor-summary" style="font-size:13px;color:var(--muted);margin-top:4px">Running diagnostics...</div>
           </div>
           <div>
-            <button id="rerun-doctor" class="btn">Re-run Doctor</button>
-            <button id="test-scout-search" class="btn btn-primary">Test Live Search</button>
+            <button id="rerun-doctor" class="btn">Refresh checks</button>
+            <button id="test-scout-search" class="btn btn-primary">Test live search</button>
           </div>
         </div>
         <div id="doctor-grid" class="doctor-grid"></div>
@@ -655,47 +529,77 @@
 
   <script>
     const state = {
-      selectedMode: "hybrid",
+      runStatus: "idle",
+      submitting: false,
       rawMode: false,
       activeReport: null,
+      reportRequest: 0,
       latestReportFilename: "",
       sse: null,
       doctorRequest: 0,
     };
     const providerSelect = document.getElementById("f-scout-provider");
     const modelInput = document.getElementById("f-acp-model");
+    const modeSelect = document.getElementById("f-mode");
+    const researchOptions = document.getElementById("research-options");
+    const settingsMenu = document.getElementById("settings-menu");
+    const launchButton = document.getElementById("launch-btn");
+    const launchError = document.getElementById("launch-error");
+    const themeToggle = document.getElementById("theme-toggle");
 
-    // Theme toggle
-    const savedTheme = localStorage.getItem("ms_theme") || "dark";
-    document.documentElement.setAttribute("data-theme", savedTheme);
-    document.getElementById("theme-toggle").onclick = () => {
-      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      localStorage.setItem("ms_theme", next);
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      themeToggle.textContent = theme === "dark" ? "Light theme" : "Dark theme";
+    }
+
+    setTheme(localStorage.getItem("ms_theme") === "light" ? "light" : "dark");
+    themeToggle.onclick = () => {
+      const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      setTheme(theme);
+      localStorage.setItem("ms_theme", theme);
+      settingsMenu.open = false;
+      settingsMenu.querySelector("summary").focus();
     };
+    document.addEventListener("click", event => {
+      if (settingsMenu.open && !settingsMenu.contains(event.target)) settingsMenu.open = false;
+    });
+    settingsMenu.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !settingsMenu.open) return;
+      settingsMenu.open = false;
+      settingsMenu.querySelector("summary").focus();
+    });
 
-    // Tab switching
-    function switchTab(tab) {
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-      document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "tab-" + tab));
-      if (tab === "reports") loadReports();
+    function switchTab(tab, filename = "") {
+      settingsMenu.open = false;
+      document.querySelectorAll(".tab-btn[data-tab]").forEach(button => {
+        const active = button.dataset.tab === tab;
+        button.classList.toggle("active", active);
+        if (active) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+      document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "tab-" + tab));
+      const heading = document.querySelector("#tab-" + tab + " h1");
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+      if (tab === "reports") loadReports(filename);
       if (tab === "ledger") loadLedger();
       if (tab === "doctor") loadDoctor();
     }
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.onclick = () => switchTab(btn.dataset.tab);
+    document.querySelectorAll(".tab-btn[data-tab]").forEach(button => {
+      button.onclick = () => switchTab(button.dataset.tab);
     });
 
-    // Mode selector
-    function selectMode(mode) {
-      state.selectedMode = mode;
-      document.querySelectorAll(".mode-opt").forEach(el => el.classList.toggle("selected", el.dataset.mode === mode));
-      providerSelect.disabled = mode === "direct";
-      modelInput.disabled = mode === "direct";
+    function updateOptions() {
+      const direct = modeSelect.value === "direct";
+      providerSelect.disabled = direct;
+      modelInput.disabled = direct;
+      const mode = modeSelect.selectedOptions[0]?.textContent || "Hybrid";
+      const provider = providerSelect.selectedOptions[0]?.dataset.label;
+      const label = direct || !provider ? mode : provider + " / " + mode;
+      document.getElementById("options-summary").textContent = "· " + label;
     }
-    document.querySelectorAll(".mode-opt").forEach(el => {
-      el.onclick = () => selectMode(el.dataset.mode);
-    });
+    modeSelect.onchange = updateOptions;
 
     // XSS-safe HTML escaping + lightweight Markdown renderer
     function esc(s) {
@@ -819,42 +723,95 @@
       feed.scrollTop = feed.scrollHeight;
     }
 
+    const stages = {
+      scout: ["Scout", "Finding sources"],
+      validator: ["Validation", "Checking sources"],
+      analyst: ["Analysis", "Analyzing findings"],
+      critic: ["Review", "Reviewing findings"],
+      compile: ["Report", "Writing the report"],
+    };
+
+    function explainFailure(snap) {
+      const error = snap.last_error || "";
+      const timedOut = /timed out|timeout/i.test(error);
+      const fallbackTimedOut = snap.events?.some(event => event.data?.fallback_to && /timed out|timeout/i.test(event.message));
+      if (/openrouter/i.test(error) && /401|authentication|api.?key/i.test(error)) {
+        return {
+          message: fallbackTimedOut
+            ? "Scout timed out. Fallback needs an OpenRouter API key. Set OPENROUTER_API_KEY or try a narrower target."
+            : "OpenRouter authentication failed. Check OPENROUTER_API_KEY in your configuration.",
+          diagnostics: true,
+        };
+      }
+      if (timedOut) return { message: "The provider timed out. Try a narrower target and start again.", diagnostics: false };
+      if (/credential|login|authentication|unauthorized/i.test(error)) {
+        return { message: "The provider could not authenticate. Check its sign-in status and retry.", diagnostics: true };
+      }
+      return { message: "Open run details for the error, then start again when it is resolved.", diagnostics: false };
+    }
+
+    function updateLaunchButton() {
+      launchButton.disabled = state.submitting || state.runStatus === "running";
+      launchButton.textContent = state.submitting ? "Starting…" : state.runStatus === "running" ? "Research in progress" : "Start research";
+    }
+
     function applySnapshot(snap) {
-      const pill = document.getElementById("global-status-pill");
-      pill.className = "status-pill " + (snap.status || "");
-      document.getElementById("global-status-text").textContent = (snap.status || "idle").toUpperCase();
-      document.getElementById("launch-btn").disabled = snap.status === "running";
-      document.getElementById("m-mode").textContent = (snap.workflow_mode || state.selectedMode).toUpperCase();
-      document.getElementById("m-provider").textContent = snap.scout_provider || "-";
+      const status = snap.status || "idle";
+      state.runStatus = status;
+      updateLaunchButton();
+      document.getElementById("run-panel").hidden = status === "idle";
+      if (status === "idle") return;
+
+      const activeStage = Object.entries(snap.stages || {}).find(([, step]) => ["RUNNING", "REVISING"].includes(step.status));
+      const progress = activeStage ? stages[activeStage[0]]?.[1] : "";
+      const line = document.getElementById("run-line");
+      const label = status === "failed" ? "Research stopped" : status === "completed" ? "Report ready" : progress || "Research in progress";
+      line.dataset.status = status;
+      if (line.textContent !== label) line.textContent = label;
+
+      const failure = status === "failed" ? explainFailure(snap) : null;
+      const message = document.getElementById("run-message");
+      message.hidden = !failure;
+      message.textContent = failure?.message || "";
+      state.latestReportFilename = snap.last_result?.report_filename || "";
+      document.getElementById("open-latest-report").hidden = !state.latestReportFilename;
+      document.getElementById("open-run-diagnostics").hidden = !failure?.diagnostics;
+      document.getElementById("run-actions").hidden = !state.latestReportFilename && !failure?.diagnostics;
+
+      document.getElementById("m-mode").textContent = snap.workflow_mode?.replaceAll("_", " ").toUpperCase() || "—";
+      document.getElementById("m-provider").textContent = snap.scout_provider || "—";
       const sources = snap.source_summary || {};
-      document.getElementById("m-sources").textContent = sources.source_total == null ? "-" : `${sources.source_matched}/${sources.source_total}`;
+      document.getElementById("m-sources").textContent = sources.source_total == null ? "—" : `${sources.source_matched}/${sources.source_total}`;
       const coverage = document.getElementById("m-coverage");
       const covered = sources.coverage || [];
       coverage.hidden = !covered.length;
       coverage.textContent = covered.map(row => `${row.competitor} (${row.matched ? "matched" : "no match"})`).join(" · ");
-      document.getElementById("m-score").textContent = (snap.audit_score ?? "-") + "/10";
+      document.getElementById("m-score").textContent = snap.audit_score == null ? "—" : snap.audit_score + "/10";
       document.getElementById("m-rev").textContent = snap.revisions_count ?? 0;
 
-      for (const [k, st] of Object.entries(snap.stages || {})) {
-        const box = document.querySelector(`.step-box[data-stage="${k}"]`);
-        if (!box) continue;
-        box.className = "step-box " + (st.status || "PENDING");
-        box.querySelector(".step-badge").textContent = st.status || "PENDING";
-        box.querySelector(".step-detail").textContent = st.detail || "";
-      }
-
-      if (snap.last_result && snap.last_result.report_filename) {
-        state.latestReportFilename = snap.last_result.report_filename;
-        document.getElementById("m-report-link-wrap").style.display = "inline";
-      } else {
-        document.getElementById("m-report-link-wrap").style.display = "none";
+      const steps = document.getElementById("stepper");
+      steps.replaceChildren();
+      for (const [key, step] of Object.entries(snap.stages || {})) {
+        if (!stages[key] || step.status === "PENDING") continue;
+        const row = document.createElement("div");
+        row.className = "step-box";
+        const title = document.createElement("div");
+        title.className = "step-top";
+        title.textContent = stages[key][0];
+        const badge = document.createElement("span");
+        badge.className = "step-badge";
+        badge.textContent = step.status;
+        title.appendChild(badge);
+        const detail = document.createElement("div");
+        detail.className = "step-detail";
+        detail.textContent = step.detail || "";
+        row.append(title, detail);
+        steps.appendChild(row);
       }
 
       const feed = document.getElementById("live-feed");
-      if (snap.events && snap.events.length) {
-        feed.innerHTML = "";
-        snap.events.forEach(appendFeedEvent);
-      }
+      feed.replaceChildren();
+      (snap.events || []).forEach(appendFeedEvent);
     }
 
     function refreshRunStatus() {
@@ -881,64 +838,88 @@
     }
 
     document.getElementById("open-latest-report").onclick = () => {
-      switchTab("reports");
-      if (state.latestReportFilename) openReport(state.latestReportFilename);
+      switchTab("reports", state.latestReportFilename);
     };
 
-    document.getElementById("launch-form").onsubmit = async (e) => {
-      e.preventDefault();
-      document.getElementById("live-feed").innerHTML = "";
+    document.getElementById("open-run-diagnostics").onclick = () => switchTab("doctor");
+
+    document.getElementById("launch-form").onsubmit = async event => {
+      event.preventDefault();
+      if (state.submitting || state.runStatus === "running") return;
+      launchError.hidden = true;
       const body = {
         niche: document.getElementById("f-niche").value.trim(),
         competitors: document.getElementById("f-competitors").value.trim(),
         geography: document.getElementById("f-geo").value.trim(),
         platform: document.getElementById("f-platform").value,
-        workflow_mode: state.selectedMode,
+        workflow_mode: modeSelect.value,
         scout_provider: providerSelect.value,
         acp_model: modelInput.value,
       };
-      const res = await fetch("/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "Failed to start mission");
+      if (!body.niche) {
+        launchError.textContent = "Enter a research target.";
+        launchError.hidden = false;
+        document.getElementById("f-niche").focus();
         return;
       }
-      refreshRunStatus();
+
+      state.submitting = true;
+      updateLaunchButton();
+      try {
+        const response = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) {
+          const data = await response.json();
+          throw new Error(data.error || "Research could not start. Try again.");
+        }
+        state.runStatus = "running";
+      } catch (error) {
+        launchError.textContent = error.message;
+        launchError.hidden = false;
+      } finally {
+        state.submitting = false;
+        updateLaunchButton();
+        refreshRunStatus();
+      }
     };
 
-    async function loadReports() {
+    async function loadReports(filename = "") {
       const res = await fetch("/api/reports");
       const data = await res.json();
       const list = document.getElementById("report-list");
       list.innerHTML = "";
       if (!data.reports || !data.reports.length) {
-        list.innerHTML = '<div style="color:var(--muted);font-size:13px">No Markdown reports generated yet.</div>';
+        list.innerHTML = '<div style="color:var(--muted);font-size:13px">No reports yet.</div>';
         return;
       }
-      data.reports.forEach((rep, idx) => {
+      data.reports.forEach(rep => {
         const btn = document.createElement("button");
         btn.className = "report-item" + (state.activeReport && state.activeReport.filename === rep.filename ? " active" : "");
+        btn.dataset.filename = rep.filename;
         btn.innerHTML = `<div class="title">${esc(rep.niche)}</div><div class="meta"><span>${esc(rep.date_generated)}</span><span>${esc(rep.audit_score || rep.platform || "")}</span></div>`;
         btn.onclick = () => openReport(rep.filename);
         list.appendChild(btn);
-        if (idx === 0 && !state.activeReport) openReport(rep.filename);
       });
+      if (filename || !state.activeReport) openReport(filename || data.reports[0].filename);
     }
 
     async function openReport(filename) {
+      const request = ++state.reportRequest;
       const res = await fetch("/api/reports/" + encodeURIComponent(filename));
       if (!res.ok) return;
       const rep = await res.json();
+      if (request !== state.reportRequest) return;
       state.activeReport = rep;
+      document.getElementById("report-toolbar").hidden = false;
+      document.getElementById("report-actions").hidden = false;
       document.getElementById("active-report-title").textContent = rep.niche || rep.filename;
       document.getElementById("active-report-meta").textContent = `${rep.filename} • ${rep.date_generated} ${rep.audit_score ? "• Score " + rep.audit_score : ""}`;
       renderActiveReport();
       document.querySelectorAll(".report-item").forEach(el => {
-        el.classList.toggle("active", el.querySelector(".title")?.textContent === (rep.niche || rep.filename));
+        el.classList.toggle("active", el.dataset.filename === rep.filename);
       });
     }
 
@@ -952,10 +933,10 @@
       }
     }
 
-    document.getElementById("refresh-reports").onclick = loadReports;
+    document.getElementById("refresh-reports").onclick = () => loadReports();
     document.getElementById("toggle-raw-btn").onclick = () => {
       state.rawMode = !state.rawMode;
-      document.getElementById("toggle-raw-btn").textContent = state.rawMode ? "Rendered View" : "Raw MD";
+      document.getElementById("toggle-raw-btn").textContent = state.rawMode ? "View formatted report" : "View Markdown";
       renderActiveReport();
     };
     document.getElementById("copy-md-btn").onclick = async () => {
@@ -1012,7 +993,7 @@
         `;
         const openBtn = tr.querySelector("[data-open]");
         if (openBtn) {
-          openBtn.onclick = () => { switchTab("reports"); openReport(openBtn.dataset.open); };
+          openBtn.onclick = () => switchTab("reports", openBtn.dataset.open);
         }
         tbody.appendChild(tr);
       });
@@ -1023,9 +1004,12 @@
       if (!providers || !providers.length) return;
       providerSelect.replaceChildren(...providers.map(provider => {
         const status = provider.installed ? (provider.transport === "cli" ? "CLI detected" : "detected") : "missing";
-        return new Option(`${provider.label} · ${status}`, provider.id);
+        const option = new Option(`${provider.label} · ${status}`, provider.id);
+        option.dataset.label = provider.label;
+        return option;
       }));
       providerSelect.value = selected;
+      updateOptions();
     }
 
     async function loadDoctor(checkSearch = false) {
@@ -1035,7 +1019,7 @@
       const provider = providerSelect.value;
       const payload = {
         scout_provider: provider,
-        workflow_mode: state.selectedMode,
+        workflow_mode: modeSelect.value,
         acp_model: modelInput.value,
       };
       summary.textContent = checkSearch ? "Testing native web search…" : "Checking provider…";
@@ -1050,7 +1034,7 @@
           })
           : await fetch("/api/doctor?" + new URLSearchParams({
             scout_provider: provider,
-            workflow_mode: state.selectedMode,
+            workflow_mode: modeSelect.value,
           }));
         data = await response.json();
         if (!response.ok) throw new Error(data.error || "Diagnostics request failed");
@@ -1097,11 +1081,19 @@
       modelInput.value = providerSelect.value === state.defaultProvider ? state.defaultModel : "";
       modelInput.placeholder = "Provider default";
       document.getElementById("scout-models").replaceChildren();
-      loadDoctor();
+      updateOptions();
+      if (!providerSelect.disabled && researchOptions.open) loadDoctor();
     };
+
+    researchOptions.addEventListener("toggle", () => {
+      if (researchOptions.open && !providerSelect.disabled && !document.getElementById("scout-models").children.length) {
+        loadDoctor();
+      }
+    });
 
     async function init() {
       const cfgRes = await fetch("/api/config");
+      if (!cfgRes.ok) throw new Error("Could not load research settings.");
       const cfg = await cfgRes.json();
       document.getElementById("f-niche").value = cfg.market.niche || "";
       document.getElementById("f-competitors").value = (cfg.market.competitors || []).join(", ");
@@ -1111,12 +1103,15 @@
       state.defaultModel = cfg.acp.scout_model || "";
       showProviders(cfg.acp.providers, state.defaultProvider);
       modelInput.value = state.defaultModel;
-      selectMode(cfg.acp.workflow_mode || "hybrid");
+      modeSelect.value = cfg.acp.workflow_mode || "hybrid";
+      updateOptions();
       refreshRunStatus();
       connectSSE();
-      loadDoctor();
     }
-    init();
+    init().catch(() => {
+      launchError.textContent = "Could not load research settings. Refresh the page and try again.";
+      launchError.hidden = false;
+    });
   </script>
 </body>
 </html>
