@@ -18,6 +18,8 @@ Set `OPENROUTER_API_KEY` in `.env` for the default hybrid workflow. Choose and a
 
 Codex runs through `codex-acp` when the adapter is installed. Otherwise Market Scout uses the existing `codex` CLI directly. OpenCode and Antigravity use their built-in ACP commands.
 
+Market Scout launches the official Antigravity runtime with the fixed `agy acp` preset and rejects custom launch flags, including `-p`, `--print`, and `--prompt`. Sign in through `agy acp --login` under your own account. Keep the Antigravity dashboard on loopback for personal use. For a VPS, open it through a private SSH tunnel. Submit only public research inputs and supervise agent activity as required by the [Google Antigravity Terms of Service](https://antigravity.google/terms/).
+
 ```sh
 uv run market-scout doctor --scout-provider agy --check-search
 uv run market-scout run --mode hybrid --scout-provider agy --niche "AI Coding Agents"

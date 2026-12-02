@@ -570,6 +570,17 @@ class TestWebUIServer(unittest.TestCase):
                     self.assertEqual(run_config.acp.get_effective_command(), "agy")
                     self.assertEqual(run_config.acp.get_effective_workflow_mode(), "hybrid")
 
+                with patch.object(server.run_manager, "start_run") as start_run:
+                    with patch.object(server, "server_address", ("0.0.0.0", port)):
+                        with self.assertRaises(urllib.error.HTTPError) as shared:
+                            urllib.request.urlopen(request)
+                        self.assertEqual(shared.exception.code, 403)
+                    request.add_header("Origin", "https://example.com")
+                    with self.assertRaises(urllib.error.HTTPError) as foreign:
+                        urllib.request.urlopen(request)
+                    self.assertEqual(foreign.exception.code, 403)
+                    start_run.assert_not_called()
+
                 with urllib.request.urlopen(f"{base}/api/history") as r:
                     self.assertEqual(r.status, 200)
                     hist = json.loads(r.read().decode("utf-8"))

@@ -12,6 +12,7 @@ import webbrowser
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, unquote, urlparse
@@ -345,6 +346,22 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("JSON body must be an object")
         return data
 
+    def _allow_agy(self, cfg: AppConfig) -> bool:
+        if cfg.acp.get_effective_provider() != "agy":
+            return True
+        host = self.headers.get("Host", "").lower()
+        origin = self.headers.get("Origin")
+        try:
+            hostname = urlparse("//" + host).hostname
+            local_host = hostname == "localhost" or bool(hostname and ip_address(hostname).is_loopback)
+            same_origin = not origin or urlparse(origin).netloc.lower() == host
+            if local_host and same_origin and ip_address(self.server.server_address[0]).is_loopback:
+                return True
+        except ValueError:
+            pass
+        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Antigravity requires a personal dashboard bound to loopback."})
+        return False
+
     def do_GET(self) -> None:  # noqa: N802
         server: MarketScoutWebServer = self.server  # type: ignore[assignment]
         parsed = urlparse(self.path)
@@ -369,6 +386,8 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
                 )
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            if not self._allow_agy(cfg):
                 return
             self._send_json(HTTPStatus.OK, run_diagnostics(cfg))
             return
@@ -485,6 +504,12 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
         except ValueError as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
+        if path == "/api/doctor/search" or cfg.acp.uses_acp_for("scout"):
+            if not self._allow_agy(cfg):
+                return
+            if cfg.acp.get_effective_provider() == "agy" and self.headers.get_content_type() != "application/json":
+                self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Use application/json for Antigravity requests."})
+                return
         if path == "/api/doctor/search":
             self._send_json(HTTPStatus.OK, run_diagnostics(cfg, check_search=True))
             return

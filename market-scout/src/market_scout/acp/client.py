@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Deque, Dict, List, Optional
 
-from ..config import ACPConfig
+from ..config import ACP_PROVIDERS, ACPConfig
 from .discovery import executable_directories, resolve_executable
 
 
@@ -162,6 +162,18 @@ class OpenCodeACPClient:
     def _spawn_process(
         self, executable: ScoutExecutable, args: list[str], workdir: str, allow_web_tools: bool,
     ) -> tuple[subprocess.Popen[str], queue.Queue[tuple[str, Any]], Deque[str]]:
+        provider = self.acp_cfg.get_effective_provider()
+        is_agy = Path(executable.path).stem.lower() == "agy"
+        if provider == "agy":
+            if Path(executable.path).name.lower() not in {"agy", "agy.exe"} or executable.transport != "acp":
+                raise ACPError("Antigravity requires the official agy executable and ACP transport.")
+            preset = ACP_PROVIDERS["agy"][2]
+            if args[:1] != ["acp"] or any(arg not in preset[1:] for arg in args[1:]):
+                raise ACPError("Antigravity only supports the Market Scout ACP preset. Remove custom acp.args.")
+            args = preset
+        elif is_agy or Path(executable.path).resolve().stem.lower() == "agy":
+            raise ACPError("Select the Antigravity provider to use the agy executable.")
+
         try:
             proc = subprocess.Popen(
                 [executable.path, *args],

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from market_scout.acp.client import OpenCodeACPClient, ScoutExecutable
+from market_scout.acp.client import ACPError, OpenCodeACPClient, ScoutExecutable
 from market_scout.acp.discovery import executable_directories, resolve_executable
 from market_scout.config import ACPConfig
 from market_scout.ui.diagnostics import detect_scout_providers
@@ -15,6 +15,26 @@ from market_scout.utils.lock import ProcessLock
 
 
 class TestScoutDiscovery(unittest.TestCase):
+    def test_agy_rejects_print_mode_and_other_custom_launch_flags(self):
+        with patch.dict(os.environ, {"ACP_PROVIDER": "agy"}):
+            client = OpenCodeACPClient(ACPConfig(provider="agy"))
+            executable = ScoutExecutable("/installed/agy", "acp")
+            with patch("market_scout.acp.client.subprocess.Popen") as launch:
+                for args in (["-p"], ["acp", "-p=prompt"], ["acp", "--print"], ["acp", "--prompt=prompt"],
+                             ["acp", "--dangerously-skip-permissions"], ["acp", "--sandbox=false"]):
+                    with self.subTest(args=args), self.assertRaisesRegex(ACPError, "ACP preset"):
+                        client._spawn_process(executable, args, ".", True)
+                for path in ("/installed/agy-wrapper", "/installed/agy.cmd"):
+                    with self.subTest(path=path), self.assertRaisesRegex(ACPError, "official agy"):
+                        client._spawn_process(ScoutExecutable(path, "acp"), ["acp"], ".", True)
+                launch.assert_not_called()
+                launch.side_effect = OSError("test stopped before launch")
+                with self.assertRaises(ACPError):
+                    client._spawn_process(executable, ["acp"], ".", True)
+                self.assertEqual(launch.call_args.args[0], [
+                    "/installed/agy", "acp", "--sandbox", "--include-default-customizations=false",
+                ])
+
     def test_user_installations_with_minimal_vps_path(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"PATH": ""}, clear=True):
             home = Path(tmp)
