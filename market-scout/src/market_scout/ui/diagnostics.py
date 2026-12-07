@@ -115,6 +115,16 @@ def run_diagnostics(config: AppConfig) -> Dict[str, Any]:
         "level": "pass" if has_tavily else "info",
     })
 
+    serper_key = config.search.get_serper_api_key()
+    has_serper = bool(serper_key and len(serper_key) > 5)
+    checks.append({
+        "id": "serper",
+        "name": "Serper Maps Key",
+        "detail": "Key detected (Google Maps + Search for local clients)" if has_serper else "Not set (Optional: add SERPER_API_KEY for local Google Maps leads)",
+        "passed": True,
+        "level": "pass" if has_serper else "info",
+    })
+
     # 6. SearchTool connectivity check
     engine = config.search.get_effective_engine()
     try:
@@ -123,6 +133,7 @@ def run_diagnostics(config: AppConfig) -> Dict[str, Any]:
             max_results=1,
             tavily_api_key=tavily_key,
             exa_api_key=exa_key,
+            serper_api_key=serper_key,
             exa_search_type=config.search.exa_search_type,
             tavily_search_depth=config.search.tavily_search_depth,
         )

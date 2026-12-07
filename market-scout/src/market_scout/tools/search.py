@@ -25,6 +25,7 @@ class SearchTool:
         max_delay: float = 5.5,
         tavily_api_key: str = "",
         exa_api_key: str = "",
+        serper_api_key: str = "",
         exa_search_type: str = "auto",
         tavily_search_depth: str = "advanced",
     ):
@@ -34,11 +35,12 @@ class SearchTool:
         self.max_delay = max_delay
         self.tavily_api_key = tavily_api_key.strip()
         self.exa_api_key = exa_api_key.strip()
+        self.serper_api_key = serper_api_key.strip()
         self.exa_search_type = (exa_search_type or "auto").strip().lower()
         self.tavily_search_depth = (tavily_search_depth or "advanced").strip().lower()
 
         # Official developer APIs have generous rate limits and don't need long scraper jitter
-        if self.engine in {"exa", "tavily", "exa+tavily"}:
+        if self.engine in {"exa", "tavily", "exa+tavily", "serper"} or self.serper_api_key:
             self.min_delay = min(self.min_delay, 0.4)
             self.max_delay = min(self.max_delay, 1.0)
 
@@ -131,8 +133,117 @@ class SearchTool:
             res, err = self._search_tavily(query, max_results=limit)
             return res, err, "tavily"
 
+        if self.serper_api_key:
+            res, err = self._search_serper(query, max_results=limit)
+            if res and not err:
+                return res, "", "serper"
+
         res, err = self._search_ddgs(query)
         return res, err, "duckduckgo"
+
+    def search_places(
+        self,
+        query: str,
+        location: str = "",
+        max_results: int = 10,
+    ) -> Tuple[List[Dict[str, Any]], str, str]:
+        """
+        Query Serper.dev Google Maps API for local business discovery.
+        Returns: (places_list, error_message, engine_used)
+        """
+        limit = max(1, min(int(max_results or 10), 20))
+        combined_query = f"{query.strip()} {location.strip()}".strip()
+
+        if self.engine == "mock":
+            return (
+                [
+                    {
+                        "name": f"Sample Clinic ({location or 'Local'})",
+                        "website": "https://example-clinic.test",
+                        "phone": "+62 812-3456-7890",
+                        "address": f"Jl. Sudirman No. 10, {location or 'Jakarta'}",
+                        "rating": 4.7,
+                        "rating_count": 128,
+                        "category": "Medical Clinic",
+                        "maps_url": "https://maps.google.com/?q=Sample+Clinic",
+                        "source_engine": "mock-maps",
+                    }
+                ],
+                "",
+                "mock-maps",
+            )
+
+        if not self.serper_api_key:
+            return [], "SERPER_API_KEY not configured", "none"
+
+        try:
+            payload: Dict[str, Any] = {"q": combined_query, "num": limit}
+            if location and location.strip().lower() not in {"global", "worldwide"}:
+                payload["location"] = location.strip()
+            headers = {
+                "X-API-KEY": self.serper_api_key,
+                "Content-Type": "application/json",
+            }
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.post("https://google.serper.dev/maps", json=payload, headers=headers)
+                if resp.status_code != 200:
+                    return [], f"Serper Maps HTTP {resp.status_code}: {resp.text[:150]}", "serper-maps"
+                data = resp.json()
+                places: List[Dict[str, Any]] = []
+                for item in data.get("places", [])[:limit]:
+                    name = str(item.get("title") or "").strip()
+                    if not name:
+                        continue
+                    cid = str(item.get("cid") or "").strip()
+                    places.append({
+                        "name": name,
+                        "website": str(item.get("website") or "").strip(),
+                        "phone": str(item.get("phoneNumber") or "").strip(),
+                        "address": str(item.get("address") or "").strip(),
+                        "rating": item.get("rating"),
+                        "rating_count": item.get("ratingCount") or item.get("reviewsCount"),
+                        "category": str(item.get("category") or item.get("type") or "").strip(),
+                        "maps_url": f"https://www.google.com/maps?cid={cid}" if cid else "",
+                        "source_engine": "serper-maps",
+                    })
+                if not places:
+                    return [], f"Zero Google Maps results for '{combined_query}'", "serper-maps"
+                return places, "", "serper-maps"
+        except Exception as exc:
+            return [], f"Serper Maps failed for '{combined_query}': {exc}", "serper-maps"
+
+    def _search_serper(self, query: str, max_results: Optional[int] = None) -> Tuple[List[Dict[str, str]], str]:
+        """Query Serper.dev Google Web Search API."""
+        try:
+            payload = {"q": query, "num": max_results or self.max_results}
+            headers = {
+                "X-API-KEY": self.serper_api_key,
+                "Content-Type": "application/json",
+            }
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.post("https://google.serper.dev/search", json=payload, headers=headers)
+                if resp.status_code != 200:
+                    return [], f"Serper HTTP {resp.status_code}: {resp.text[:150]}"
+                data = resp.json()
+                results: List[Dict[str, str]] = []
+                for item in data.get("organic", []):
+                    title = str(item.get("title") or "").strip()
+                    link = str(item.get("link") or "").strip()
+                    snippet = str(item.get("snippet") or "").strip()
+                    if link and (title or snippet):
+                        results.append({
+                            "title": title or link,
+                            "snippet": snippet[:1000] or title,
+                            "link": link,
+                            "published": str(item.get("date") or "").strip()[:20],
+                            "query": query,
+                            "source_engine": "serper",
+                        })
+                if not results:
+                    return [], f"Zero search results returned by Serper for '{query}'"
+                return results, ""
+        except Exception as exc:
+            return [], f"Serper search failed for '{query}': {exc}"
 
     def extract_page(self, url: str) -> Tuple[Dict[str, str], str, str]:
         """

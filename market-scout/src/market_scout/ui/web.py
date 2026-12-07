@@ -22,6 +22,7 @@ import yaml
 from rich.console import Console
 from rich.panel import Panel
 
+from ..agents.lead_scout import extract_lead_payload, leads_to_csv
 from ..config import AppConfig, load_config
 from ..db.ledger import ResearchLedger
 from ..pipeline import MarketScoutPipeline
@@ -201,7 +202,10 @@ def _sanitize_config(cfg: AppConfig) -> Dict[str, Any]:
     """Return UI-safe config payload with secrets masked/redacted."""
     return {
         "market": {
+            "mode": cfg.market.mode,
             "niche": cfg.market.niche,
+            "offer": cfg.market.offer,
+            "target_count": cfg.market.target_count,
             "target_audience": cfg.market.target_audience,
             "competitors": list(cfg.market.competitors),
             "keywords": list(cfg.market.keywords),
@@ -225,6 +229,7 @@ def _sanitize_config(cfg: AppConfig) -> Dict[str, Any]:
             "direct_agentic": cfg.search.direct_agentic,
             "has_exa_key": bool(cfg.search.get_exa_api_key()),
             "has_tavily_key": bool(cfg.search.get_tavily_api_key()),
+            "has_serper_key": bool(cfg.search.get_serper_api_key()),
         },
         "output": {
             "reports_dir": cfg.output.reports_dir,
@@ -535,8 +540,28 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Report not found"})
                 return
             content = target.read_text(encoding="utf-8", errors="replace")
+            lead_payload, clean_content = extract_lead_payload(content)
+            fmt = parse_qs(parsed.query).get("format", [""])[0].strip().lower()
+            if fmt == "csv":
+                if not lead_payload or not lead_payload.get("leads"):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "This report does not contain structured client leads."})
+                    return
+                csv_bytes = leads_to_csv(lead_payload["leads"]).encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{target.stem}.csv"')
+                self.send_header("Content-Length", str(len(csv_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(csv_bytes)
+                return
+
             meta = _extract_report_meta(target)
-            meta["content"] = content
+            meta["content"] = clean_content
+            meta["report_type"] = "clients" if lead_payload else "market"
+            if lead_payload:
+                meta["leads"] = lead_payload.get("leads", [])
+                meta["offer"] = lead_payload.get("offer", "")
             self._send_json(HTTPStatus.OK, meta)
             return
 
@@ -678,6 +703,11 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
                 env_updates["TAVILY_API_KEY"] = tavily_key
                 cfg.search.tavily_api_key = None
 
+            serper_key = str(payload.get("serper_api_key") or "").strip()
+            if serper_key:
+                env_updates["SERPER_API_KEY"] = serper_key
+                cfg.search.serper_api_key = None
+
             try:
                 saved_keys = _update_dotenv(server.resolve_env_path(), env_updates) if env_updates else []
                 if llm_updates or search_updates:
@@ -716,6 +746,22 @@ class MarketScoutRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Unknown search engine: {search_engine}"})
                 return
             cfg.search.engine = search_engine
+
+        mode = str(payload.get("mode") or "market").strip().lower()
+        if mode not in {"market", "clients"}:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Unknown research mode: {mode}"})
+            return
+        cfg.market.mode = mode
+
+        offer = str(payload.get("offer") or "").strip()
+        if offer:
+            cfg.market.offer = offer
+
+        if payload.get("target_count") is not None:
+            try:
+                cfg.market.target_count = max(3, min(int(payload["target_count"]), 25))
+            except (TypeError, ValueError):
+                pass
 
         niche = str(payload.get("niche") or "").strip()
         if niche:

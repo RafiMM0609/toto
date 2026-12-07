@@ -12,6 +12,7 @@ from rich.console import Console
 
 from .agents.analyst import AnalystAgent
 from .agents.critic import CriticAgent
+from .agents.lead_scout import LeadScoutAgent
 from .agents.scout import ScoutAgent
 from .agents.validator import evidence_appendix, evidence_counts, validate_scout_packet
 from .config import AppConfig
@@ -47,6 +48,12 @@ class MarketScoutPipeline:
             llm_cfg=config.llm,
             llm_client=self.llm_client,
         )
+        self.lead_scout = LeadScoutAgent(
+            market_cfg=config.market,
+            llm_cfg=config.llm,
+            search_cfg=config.search,
+            llm_client=self.llm_client,
+        )
 
     def run(
         self,
@@ -67,7 +74,7 @@ class MarketScoutPipeline:
     ) -> Path:
         run_uuid = str(uuid.uuid4())
         t_start = time.monotonic()
-        workflow_mode = "direct"
+        workflow_mode = "clients" if (self.config.market.mode or "market").strip().lower() == "clients" else "direct"
         reports_dir = Path(self.config.output.reports_dir)
         reports_dir.mkdir(parents=True, exist_ok=True)
         date_str = datetime.now().strftime("%Y-%m-%d_%H%M%S")
@@ -136,130 +143,193 @@ class MarketScoutPipeline:
         error_data: Optional[Dict[str, Any]] = None
 
         try:
-            # Step 1: Scout Deep Intelligence Gathering (Direct Agentic Exa/Tavily or SearchTool)
-            scout_engine_label = f"SearchTool ({self.config.search.get_effective_engine()})"
-            emit("stage_start", stage="scout", message=f"Running via {scout_engine_label}")
-
-            scout_packet, search_meta = self.scout.run(event_callback=relay_agent_event)
-
-            if not search_meta.get("is_live_data"):
-                emit("warning", stage="scout", message="Live web research returned 0 verified calls; provenance flagged.")
-
-            emit(
-                "stage_complete",
-                stage="scout",
-                message=(
-                    f"{search_meta.get('successful_queries', 0)}/{search_meta.get('total_queries_attempted', 0)} "
-                    f"calls via {search_meta.get('engine_used', 'unknown')}"
-                ),
-                data=search_meta,
-            )
-
-            emit("stage_start", stage="validator", message="Checking source excerpts against public pages")
-            engine = str(search_meta.get("engine_used", "unknown"))
-            scout_packet, evidence = validate_scout_packet(
-                scout_packet, engine, live_data=bool(search_meta.get("is_live_data")),
-            )
-            source_total, source_matched = evidence_counts(evidence)
-            matched_competitors = {row["competitor"].casefold() for row in evidence if row["status"] == "excerpt matched"}
-            coverage = [
-                {"competitor": name, "matched": name.casefold() in matched_competitors}
-                for name in search_meta.get("competitors", self.config.market.competitors)
-            ]
-            emit(
-                "stage_complete", stage="validator",
-                message=f"{source_matched}/{source_total} unique sources had matching excerpts",
-                data={"source_total": source_total, "source_matched": source_matched, "coverage": coverage},
-            )
-
-            # Step 2 & 3: Analyst Synthesis + Critic Active Quality Gate Loop
-            max_revisions = 2
-            current_draft = ""
-            critique_feedback = None
-            audit_score = 7
-            critique_notes = "Initial review"
-            revisions_count = 0
-
-            for iteration in range(1, max_revisions + 1):
-                is_rev = iteration > 1
+            if workflow_mode == "clients":
+                # Client / Lead Scout Pipeline (Serper Maps + Exa/Tavily -> Verify -> Qualify -> Compile)
+                emit("stage_start", stage="scout", message="Discovering prospective clients via Maps & Web Search")
+                candidates, search_meta = self.lead_scout.discover_candidates(event_callback=relay_agent_event)
                 emit(
-                    "stage_start",
-                    stage="analyst",
-                    message=f"Synthesizing strategic matrices (Revision {iteration - 1})" if is_rev else "Synthesizing strategic matrices",
-                    data={"iteration": iteration, "revision": is_rev},
+                    "stage_complete",
+                    stage="scout",
+                    message=(
+                        f"{len(candidates)} candidates found "
+                        f"({search_meta.get('successful_queries', 0)}/{search_meta.get('total_queries_attempted', 0)} "
+                        f"calls via {search_meta.get('engine_used', 'unknown')})"
+                    ),
+                    data=search_meta,
                 )
-                current_draft = self.analyst.run(
-                    scout_packet=scout_packet,
-                    critique_feedback=critique_feedback,
+
+                emit("stage_start", stage="validator", message="Verifying business URLs and extracting public contacts")
+                enriched, source_total, source_matched = self.lead_scout.verify_and_enrich(
+                    candidates,
+                    event_callback=relay_agent_event,
                 )
                 emit(
                     "stage_complete",
-                    stage="analyst",
-                    message=f"Draft generated ({len(current_draft):,} chars)",
-                    data={"iteration": iteration, "chars": len(current_draft)},
+                    stage="validator",
+                    message=f"{source_matched}/{source_total} prospects verified with live web/Maps data",
+                    data={"source_total": source_total, "source_matched": source_matched, "coverage": []},
                 )
 
+                emit("stage_start", stage="analyst", message="Scoring ICP fit and drafting personalized outreach")
+                leads = self.lead_scout.qualify_and_draft_outreach(enriched)
                 emit(
-                    "stage_start",
-                    stage="critic",
-                    message=f"Auditing draft against quality rubric (Pass {iteration}/{max_revisions})",
-                    data={"iteration": iteration},
-                )
-                eval_res = self.critic.evaluate_draft(
-                    scout_packet=scout_packet,
-                    analyst_report=current_draft,
+                    "stage_complete",
+                    stage="analyst",
+                    message=f"Qualified {len(leads)} prospective clients",
+                    data={"leads_count": len(leads)},
                 )
 
-                audit_score = int(eval_res.get("score", 7))
-                critique_notes = str(eval_res.get("critique", ""))
-                is_approved = bool(eval_res.get("approved", audit_score >= 7))
-                parse_fallback = bool(eval_res.get("parse_fallback", False))
-
+                emit("stage_start", stage="critic", message="Auditing lead quality and contact completeness")
+                final_report, audit_score = self.lead_scout.compile_report(
+                    leads=leads,
+                    search_meta=search_meta,
+                    verified_count=source_matched,
+                    total_count=source_total,
+                )
+                revisions_count = 0
                 emit(
                     "audit_result",
                     stage="critic",
-                    message=critique_notes,
-                    data={
-                        "iteration": iteration,
-                        "score": audit_score,
-                        "approved": is_approved,
-                        "critique": critique_notes,
-                        "parse_fallback": parse_fallback,
-                    },
+                    message=f"Verified {source_matched}/{source_total} sources across {len(leads)} qualified leads",
+                    data={"iteration": 1, "score": audit_score, "approved": True},
+                )
+                emit(
+                    "stage_complete",
+                    stage="critic",
+                    message=f"Approved ({audit_score}/10)",
+                    data={"score": audit_score, "approved": True},
                 )
 
-                if is_approved or iteration == max_revisions:
+                emit("stage_start", stage="compile", message="Saving Client Lead Scout report & CSV dataset")
+                report_filename = f"{date_str}_leads_{safe_niche}.md"
+                report_path = reports_dir / report_filename
+                with open(report_path, "w", encoding="utf-8") as f:
+                    f.write(final_report)
+            else:
+                # Step 1: Scout Deep Intelligence Gathering (Direct Agentic Exa/Tavily or SearchTool)
+                scout_engine_label = f"SearchTool ({self.config.search.get_effective_engine()})"
+                emit("stage_start", stage="scout", message=f"Running via {scout_engine_label}")
+
+                scout_packet, search_meta = self.scout.run(event_callback=relay_agent_event)
+
+                if not search_meta.get("is_live_data"):
+                    emit("warning", stage="scout", message="Live web research returned 0 verified calls; provenance flagged.")
+
+                emit(
+                    "stage_complete",
+                    stage="scout",
+                    message=(
+                        f"{search_meta.get('successful_queries', 0)}/{search_meta.get('total_queries_attempted', 0)} "
+                        f"calls via {search_meta.get('engine_used', 'unknown')}"
+                    ),
+                    data=search_meta,
+                )
+
+                emit("stage_start", stage="validator", message="Checking source excerpts against public pages")
+                engine = str(search_meta.get("engine_used", "unknown"))
+                scout_packet, evidence = validate_scout_packet(
+                    scout_packet, engine, live_data=bool(search_meta.get("is_live_data")),
+                )
+                source_total, source_matched = evidence_counts(evidence)
+                matched_competitors = {row["competitor"].casefold() for row in evidence if row["status"] == "excerpt matched"}
+                coverage = [
+                    {"competitor": name, "matched": name.casefold() in matched_competitors}
+                    for name in search_meta.get("competitors", self.config.market.competitors)
+                ]
+                emit(
+                    "stage_complete", stage="validator",
+                    message=f"{source_matched}/{source_total} unique sources had matching excerpts",
+                    data={"source_total": source_total, "source_matched": source_matched, "coverage": coverage},
+                )
+
+                # Step 2 & 3: Analyst Synthesis + Critic Active Quality Gate Loop
+                max_revisions = 2
+                current_draft = ""
+                critique_feedback = None
+                audit_score = 7
+                critique_notes = "Initial review"
+                revisions_count = 0
+
+                for iteration in range(1, max_revisions + 1):
+                    is_rev = iteration > 1
+                    emit(
+                        "stage_start",
+                        stage="analyst",
+                        message=f"Synthesizing strategic matrices (Revision {iteration - 1})" if is_rev else "Synthesizing strategic matrices",
+                        data={"iteration": iteration, "revision": is_rev},
+                    )
+                    current_draft = self.analyst.run(
+                        scout_packet=scout_packet,
+                        critique_feedback=critique_feedback,
+                    )
                     emit(
                         "stage_complete",
-                        stage="critic",
-                        message=f"Approved ({audit_score}/10)" if is_approved else f"Finalized after max revisions ({audit_score}/10)",
-                        data={"score": audit_score, "approved": is_approved},
+                        stage="analyst",
+                        message=f"Draft generated ({len(current_draft):,} chars)",
+                        data={"iteration": iteration, "chars": len(current_draft)},
                     )
-                    break
-                else:
-                    revisions_count += 1
+
                     emit(
-                        "warning",
+                        "stage_start",
                         stage="critic",
-                        message=f"Draft scored {audit_score}/10 (< 7); triggering Analyst revision {iteration}...",
+                        message=f"Auditing draft against quality rubric (Pass {iteration}/{max_revisions})",
+                        data={"iteration": iteration},
                     )
-                    critique_feedback = critique_notes
+                    eval_res = self.critic.evaluate_draft(
+                        scout_packet=scout_packet,
+                        analyst_report=current_draft,
+                    )
 
-            # Step 4: Final Executive Compilation
-            emit("stage_start", stage="compile", message="Compiling Executive Intelligence Report & ICE Plan")
-            final_report = self.critic.compile_final_report(
-                scout_packet=scout_packet,
-                analyst_report=current_draft,
-                audit_score=audit_score,
-                critique_notes=critique_notes,
-                search_metadata=search_meta,
-            )
-            final_report = final_report.rstrip() + evidence_appendix(evidence) + "\n"
+                    audit_score = int(eval_res.get("score", 7))
+                    critique_notes = str(eval_res.get("critique", ""))
+                    is_approved = bool(eval_res.get("approved", audit_score >= 7))
+                    parse_fallback = bool(eval_res.get("parse_fallback", False))
 
-            report_filename = f"{date_str}_{safe_niche}.md"
-            report_path = reports_dir / report_filename
-            with open(report_path, "w", encoding="utf-8") as f:
-                f.write(final_report)
+                    emit(
+                        "audit_result",
+                        stage="critic",
+                        message=critique_notes,
+                        data={
+                            "iteration": iteration,
+                            "score": audit_score,
+                            "approved": is_approved,
+                            "critique": critique_notes,
+                            "parse_fallback": parse_fallback,
+                        },
+                    )
+
+                    if is_approved or iteration == max_revisions:
+                        emit(
+                            "stage_complete",
+                            stage="critic",
+                            message=f"Approved ({audit_score}/10)" if is_approved else f"Finalized after max revisions ({audit_score}/10)",
+                            data={"score": audit_score, "approved": is_approved},
+                        )
+                        break
+                    else:
+                        revisions_count += 1
+                        emit(
+                            "warning",
+                            stage="critic",
+                            message=f"Draft scored {audit_score}/10 (< 7); triggering Analyst revision {iteration}...",
+                        )
+                        critique_feedback = critique_notes
+
+                # Step 4: Final Executive Compilation
+                emit("stage_start", stage="compile", message="Compiling Executive Intelligence Report & ICE Plan")
+                final_report = self.critic.compile_final_report(
+                    scout_packet=scout_packet,
+                    analyst_report=current_draft,
+                    audit_score=audit_score,
+                    critique_notes=critique_notes,
+                    search_metadata=search_meta,
+                )
+                final_report = final_report.rstrip() + evidence_appendix(evidence) + "\n"
+
+                report_filename = f"{date_str}_{safe_niche}.md"
+                report_path = reports_dir / report_filename
+                with open(report_path, "w", encoding="utf-8") as f:
+                    f.write(final_report)
 
             duration_seconds = round(time.monotonic() - t_start, 2)
             prompt_tok, comp_tok = self.llm_client.get_cumulative_tokens()

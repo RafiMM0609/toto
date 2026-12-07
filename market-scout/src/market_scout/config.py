@@ -15,7 +15,10 @@ for dotenv_candidate in [Path(".env"), Path("market-scout/.env"), Path(__file__)
 
 
 class MarketConfig(BaseModel):
+    mode: str = Field(default="market")  # market | clients
     niche: str = Field(default="AI Marketing Tools")
+    offer: str = Field(default="")
+    target_count: int = Field(default=10)
     target_audience: str = Field(default="")
     competitors: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)
@@ -128,6 +131,8 @@ class SearchConfig(BaseModel):
     tavily_api_key_env: str = "TAVILY_API_KEY"
     tavily_api_key: Optional[str] = None
     tavily_search_depth: str = "advanced"  # basic | advanced
+    serper_api_key_env: str = "SERPER_API_KEY"
+    serper_api_key: Optional[str] = None
     direct_agentic: bool = True
     direct_max_tool_calls: int = 10
     direct_max_turns: int = 6
@@ -148,6 +153,13 @@ class SearchConfig(BaseModel):
         key = self.tavily_api_key or os.getenv(self.tavily_api_key_env) or os.getenv("TAVILY_API_KEY", "")
         # Filter out placeholder template keys
         if "your_tavily" in key or not key.strip():
+            return ""
+        return key.strip()
+
+    def get_serper_api_key(self) -> str:
+        """Resolve Serper.dev API Key (Google Maps + Google Search) from config or environment."""
+        key = self.serper_api_key or os.getenv(self.serper_api_key_env) or os.getenv("SERPER_API_KEY", "")
+        if "your_serper" in key or not key.strip():
             return ""
         return key.strip()
 

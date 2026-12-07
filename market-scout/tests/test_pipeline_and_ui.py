@@ -15,11 +15,13 @@ from unittest.mock import MagicMock, patch
 from rich.console import Console
 
 from market_scout.agents.critic import CriticAgent
+from market_scout.agents.lead_scout import extract_contacts_from_text, extract_lead_payload, leads_to_csv
 from market_scout.agents.validator import _page_text, evidence_counts, validate_scout_packet
 from market_scout.config import AppConfig, LLMConfig, MarketConfig, OutputConfig, SearchConfig, load_config
 from market_scout.db.ledger import ResearchLedger
 from market_scout.pipeline import MarketScoutPipeline
 from market_scout.schemas.contracts import CriticEvaluationSchema, ICEActionItem, PainPointOpportunityItem
+from market_scout.tools.search import SearchTool
 from market_scout.ui.terminal import TerminalDashboard, render_doctor_view, render_history_view
 from market_scout.ui.web import MarketScoutWebServer, RunManager
 from market_scout.utils.lock import ProcessLock
@@ -286,6 +288,9 @@ class TestWebUIServer(unittest.TestCase):
                     self.assertIn('id="report-jump-bar"', html)
                     self.assertIn('id="ledger-filter"', html)
                     self.assertIn('id="settings-form"', html)
+                    self.assertIn('id="mode-switch"', html)
+                    self.assertIn('id="s-serper-key"', html)
+                    self.assertIn('id="export-csv-btn"', html)
 
                 with urllib.request.urlopen(f"{base}/api/config") as r:
                     self.assertEqual(r.status, 200)
@@ -330,7 +335,7 @@ class TestWebUIServer(unittest.TestCase):
                 server.server_close()
 
     def test_settings_api_persists_without_leaking_secrets_and_enforces_guards(self) -> None:
-        env_keys = ("OPENCODE_API_KEY", "OPENROUTER_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY")
+        env_keys = ("OPENCODE_API_KEY", "OPENROUTER_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY", "SERPER_API_KEY")
         prev_env = {k: os.environ.get(k) for k in env_keys}
         with tempfile.TemporaryDirectory() as tmp:
             reports_dir = Path(tmp) / "reports"
@@ -363,6 +368,7 @@ class TestWebUIServer(unittest.TestCase):
                     "llm_api_key": "sk-or-test-secret-value-123",
                     "exa_api_key": "exa-test-secret-value-456",
                     "tavily_api_key": "tvly-test-secret-value-789",
+                    "serper_api_key": "serper-test-secret-value-000",
                 }).encode("utf-8")
 
                 req = urllib.request.Request(
@@ -375,13 +381,18 @@ class TestWebUIServer(unittest.TestCase):
                     self.assertEqual(r.status, 200)
                     raw = r.read().decode("utf-8")
 
-                for secret in ("sk-or-test-secret-value-123", "exa-test-secret-value-456", "tvly-test-secret-value-789"):
+                for secret in (
+                    "sk-or-test-secret-value-123",
+                    "exa-test-secret-value-456",
+                    "tvly-test-secret-value-789",
+                    "serper-test-secret-value-000",
+                ):
                     self.assertNotIn(secret, raw)
 
                 body = json.loads(raw)
                 self.assertEqual(
                     body["saved_keys"],
-                    ["EXA_API_KEY", "OPENROUTER_API_KEY", "TAVILY_API_KEY"],
+                    ["EXA_API_KEY", "OPENROUTER_API_KEY", "SERPER_API_KEY", "TAVILY_API_KEY"],
                 )
                 self.assertEqual(body["config"]["llm"]["provider"], "openrouter")
                 self.assertEqual(body["config"]["llm"]["scout_model"], "deepseek/deepseek-chat")
@@ -390,6 +401,7 @@ class TestWebUIServer(unittest.TestCase):
                 self.assertTrue(body["config"]["llm"]["has_api_key"])
                 self.assertTrue(body["config"]["search"]["has_exa_key"])
                 self.assertTrue(body["config"]["search"]["has_tavily_key"])
+                self.assertTrue(body["config"]["search"]["has_serper_key"])
                 self.assertEqual(body["config"]["search"]["configured_engine"], "exa+tavily")
                 self.assertIn("checks", body["diagnostics"])
 
@@ -451,6 +463,158 @@ class TestWebUIServer(unittest.TestCase):
                         os.environ.pop(k, None)
                     else:
                         os.environ[k] = v
+
+
+class TestClientLeadScoutAndSerper(unittest.TestCase):
+    def test_contact_extraction_and_csv_formula_safety(self) -> None:
+        contacts = extract_contacts_from_text(
+            "Hubungi kami di +62 812-9988-7766 atau cs@glowclinic.id dan https://instagram.com/glowclinic.id"
+        )
+        self.assertEqual(contacts["email"], "cs@glowclinic.id")
+        self.assertEqual(contacts["whatsapp"], "https://wa.me/6281299887766")
+        self.assertIn("instagram.com/glowclinic.id", contacts["social"])
+
+        csv_text = leads_to_csv([{"company": "=HYPERLINK(\"http://evil\")", "fit_score": 9, "phone": "+628123"}])
+        self.assertIn("'=HYPERLINK", csv_text)
+        self.assertIn("'+628123", csv_text)
+
+    def test_serper_maps_search_places(self) -> None:
+        fake_resp = MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.json.return_value = {
+            "places": [
+                {
+                    "title": "Glow Dental Jakarta",
+                    "website": "https://glowdental.id",
+                    "phoneNumber": "+62 811-2233-4455",
+                    "address": "Jl. Kemang Raya No. 8, Jakarta",
+                    "rating": 4.8,
+                    "ratingCount": 210,
+                    "category": "Dental Clinic",
+                    "cid": "123456",
+                }
+            ]
+        }
+        fake_client = MagicMock()
+        fake_client.__enter__.return_value.post.return_value = fake_resp
+
+        tool = SearchTool(engine="auto", serper_api_key="serper-key-123")
+        with patch("market_scout.tools.search.httpx.Client", return_value=fake_client):
+            places, err, eng = tool.search_places("dental clinic", location="Jakarta", max_results=5)
+
+        self.assertEqual(err, "")
+        self.assertEqual(eng, "serper-maps")
+        self.assertEqual(len(places), 1)
+        self.assertEqual(places[0]["name"], "Glow Dental Jakarta")
+        self.assertEqual(places[0]["phone"], "+62 811-2233-4455")
+        self.assertIn("cid=123456", places[0]["maps_url"])
+
+    def test_client_lead_scout_pipeline_and_csv_endpoint(self) -> None:
+        orig_cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                reports_dir = Path(tmp) / "reports"
+                cfg = AppConfig(
+                    market=MarketConfig(
+                        mode="clients",
+                        niche="Klinik Kecantikan",
+                        offer="Jasa Automasi CS WhatsApp AI",
+                        geography="Jakarta",
+                        target_count=5,
+                    ),
+                    llm=LLMConfig(provider="opencode-go", api_key="test-key"),
+                    search=SearchConfig(
+                        engine="auto",
+                        exa_api_key="exa-key",
+                        serper_api_key="serper-key",
+                        min_delay_seconds=0.0,
+                        max_delay_seconds=0.0,
+                    ),
+                    output=OutputConfig(reports_dir=str(reports_dir)),
+                )
+
+                pipeline = MarketScoutPipeline(cfg)
+                pipeline.lead_scout.search_tool.search_places = MagicMock(
+                    return_value=(
+                        [
+                            {
+                                "name": "Aura Skin Clinic",
+                                "website": "https://auraskin.id",
+                                "phone": "+62 812-3344-5566",
+                                "address": "Jakarta Selatan",
+                                "rating": 4.9,
+                                "rating_count": 320,
+                                "category": "Beauty Clinic",
+                                "maps_url": "https://www.google.com/maps?cid=999",
+                                "source_engine": "serper-maps",
+                            }
+                        ],
+                        "",
+                        "serper-maps",
+                    )
+                )
+                pipeline.lead_scout.search_tool.search = MagicMock(return_value=([], "no extra", "exa"))
+                pipeline.lead_scout.search_tool.extract_page = MagicMock(
+                    return_value=(
+                        {
+                            "url": "https://auraskin.id",
+                            "title": "Aura Skin Clinic",
+                            "content": "Booking perawatan via WhatsApp +62 812-3344-5566 atau hello@auraskin.id",
+                        },
+                        "",
+                        "exa",
+                    )
+                )
+                pipeline.llm_client.generate = MagicMock(
+                    return_value=json.dumps([
+                        {
+                            "idx": 0,
+                            "fit_score": 9,
+                            "buying_signal": "High booking volume via manual WhatsApp (320 reviews)",
+                            "fit_reason": "Active Jakarta clinic using WhatsApp for patient booking",
+                            "outreach_whatsapp": "Halo tim Aura Skin Clinic, boleh kirim demo singkat automasi booking WA?",
+                            "outreach_email": "Subject: Automasi Booking WA untuk Aura Skin Clinic\n\nHalo tim Aura Skin...",
+                        }
+                    ])
+                )
+                pipeline.llm_client.get_cumulative_tokens = MagicMock(return_value=(800, 400))
+
+                report_path = pipeline.run(quiet_console=True)
+                self.assertTrue(report_path.is_file())
+                raw_md = report_path.read_text(encoding="utf-8")
+                payload, clean_md = extract_lead_payload(raw_md)
+                self.assertIsNotNone(payload)
+                self.assertEqual(len(payload["leads"]), 1)
+                self.assertEqual(payload["leads"][0]["company"], "Aura Skin Clinic")
+                self.assertEqual(payload["leads"][0]["email"], "hello@auraskin.id")
+                self.assertNotIn("LEAD_DATA_START", clean_md)
+
+                # Verify Web UI JSON + CSV endpoints
+                server = MarketScoutWebServer(("127.0.0.1", 0), base_config=cfg)
+                port = server.server_address[1]
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    base = f"http://127.0.0.1:{port}"
+                    with urllib.request.urlopen(f"{base}/api/reports/{report_path.name}") as r:
+                        self.assertEqual(r.status, 200)
+                        rep = json.loads(r.read().decode("utf-8"))
+                        self.assertEqual(rep["report_type"], "clients")
+                        self.assertEqual(len(rep["leads"]), 1)
+                        self.assertNotIn("LEAD_DATA_START", rep["content"])
+
+                    with urllib.request.urlopen(f"{base}/api/reports/{report_path.name}?format=csv") as r:
+                        self.assertEqual(r.status, 200)
+                        self.assertIn("text/csv", r.headers.get("Content-Type", ""))
+                        csv_body = r.read().decode("utf-8")
+                        self.assertIn("Aura Skin Clinic", csv_body)
+                        self.assertIn("hello@auraskin.id", csv_body)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+            finally:
+                os.chdir(orig_cwd)
 
 
 if __name__ == "__main__":
